@@ -1,0 +1,77 @@
+# FAILS IF: throwing on oneself by ring or by button does not leave the stone on the hero's cell, a grip near the floor does not pick it up, a right-click menu closes by itself, a trigger while walking does not stop the hero, holding X opens no quick bag
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+wait 1
+debug god on
+debug map
+wait 1
+hand left -0.15 1.3 0.35
+cam rig 0 1.6 0 0 5 80
+slot 0
+until targeting
+wait 0.4
+expect hints aim Throw
+aim right self
+wait 0.5
+shot self-ring
+click right trigger
+wait 1
+until ready
+expect targeting off
+expect heaps +0 +0 1
+hand right 0.1 0.15 0.2 0 40
+wait 0.5
+click right grip
+wait 0.8
+until ready
+expect heaps +0 +0 0
+expect log picked up
+hand right 0.22 1.15 0.35 0 20
+slot 0
+until targeting
+wait 0.5
+aim right button On myself
+wait 0.4
+click right trigger
+wait 1
+until ready
+expect targeting off
+expect heaps +0 +0 1
+# the menu of the left trigger
+debug spawn Rat @+0,-3
+wait 1
+hand right 0.22 1.15 0.35 0 20
+aim right char Rat
+wait 0.4
+click left trigger
+wait 1.5
+expect panel Other
+shot menu
+ui menu-ui
+click right secondary
+wait 0.6
+expect panel no Other
+hand left -0.2 1.0 0.25 0 30
+# quick bag
+press left primary
+until window
+release left primary
+wait 0.6
+shot bag
+click right secondary
+until nowindow
+debug kill
+wait 1
+# walking far and stopping
+aim right cell 25 24
+wait 0.3
+cell 25 24
+wait 0.7
+aim right cell +0 -1
+click right trigger
+wait 1.5
+expect still 25 24
+shot stopped

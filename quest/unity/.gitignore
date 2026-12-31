@@ -1,0 +1,26 @@
+# Unity generated
+/Library/
+/Temp/
+/Logs/
+/UserSettings/
+/MemoryCaptures/
+/Builds/
+/obj/
+/.check/
+*.csproj
+*.sln
+*.slnx
+*.log
+.utmp/
+/Assets/StreamingAssets/aa/
+/Assets/StreamingAssets/aa.meta
+# Products exported by other builds (the Android host library, its dependencies and natives, game assets)
+/Assets/Plugins/Android/spdvr/
+/Assets/Plugins/Android/spdvr.meta
+# XR simulation settings: Unity creates them and moves them between these folders in every build
+/Assets/XR/Temp/
+/Assets/XR/Temp.meta
+/Assets/XR/Resources/
+/Assets/XR/Resources.meta
+/Assets/XR/UserSimulationSettings/
+/Assets/XR/UserSimulationSettings.meta

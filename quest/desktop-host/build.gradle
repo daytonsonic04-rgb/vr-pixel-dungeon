@@ -1,0 +1,64 @@
+apply plugin: 'java'
+
+[compileJava, compileTestJava]*.options*.encoding = 'UTF-8'
+java.sourceCompatibility = java.targetCompatibility = appJavaCompatibility
+
+ext.hostMainClass = 'com.shatteredpixel.shatteredpixeldungeon.quest.desktop.QuestDesktopHost'
+
+dependencies {
+    implementation project(':quest:bridge')
+    //for its font support, its natives and its assets
+    implementation project(':desktop')
+
+    implementation "com.badlogicgames.gdx:gdx-freetype:$gdxVersion"
+    implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdxVersion"
+}
+
+//the version, which the original takes from the manifest of its jar
+def versionDir = layout.buildDirectory.dir('generated/version')
+def versionName = appVersionName, versionCode = appVersionCode
+tasks.register('versionFile') {
+    inputs.property 'name', versionName
+    inputs.property 'code', versionCode
+    outputs.dir versionDir
+    doLast {
+        def f = versionDir.get().file('spdvr-version.properties').asFile
+        f.parentFile.mkdirs()
+        f.text = "name=${versionName}\ncode=${versionCode}\n"
+    }
+}
+processResources.dependsOn 'versionFile'
+
+sourceSets {
+    main.resources.srcDirs = [versionDir]
+    test.resources.srcDirs = []
+}
+
+//everything needed to run, built by quest/tools/run-host.sh
+tasks.register('fatJar', Jar) {
+    archiveFileName = 'spdvr-host.jar'
+    zip64 = true
+    setDuplicatesStrategy(DuplicatesStrategy.EXCLUDE)
+    from sourceSets.main.output
+    dependsOn configurations.runtimeClasspath
+    from { configurations.runtimeClasspath.findAll { it.name.endsWith('jar') }.collect { zipTree(it) } }
+    exclude 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA', 'module-info.class'
+
+    manifest {
+        attributes 'Main-Class': hostMainClass
+        attributes 'Specification-Title': appName
+        attributes 'Implementation-Title': appPackageName
+        attributes 'Specification-Version': appVersionName
+        attributes 'Implementation-Version': appVersionCode
+    }
+}
+
+//the test client and checks. Kept out of the host, needs only the host's jar on its class path
+tasks.register('testJar', Jar) {
+    archiveFileName = 'spdvr-host-tests.jar'
+    from sourceSets.test.output
+}
+
+tasks.register('hostJars') {
+    dependsOn 'fatJar', 'testJar'
+}

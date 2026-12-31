@@ -1,0 +1,32 @@
+# Title screen, a new run on the first floor, and the world from several sides.
+# FAILS IF: the first scene is not the welcome screen, floor 1 is not sewers with the hero in it, a picture is (nearly)
+# black, the host dies or anything logs an error.
+# LOOK AT THE PICTURES, they are wrong if: text or tiles are mirrored or upside down; "first-north" does not show the
+# wall that is up in the 2D game; "diorama" does not show the hero standing on the stairs.
+until ui 60
+wait 2
+shot title
+expect scene WelcomeScene
+expect lit 15
+debug newgame WARRIOR 12345
+until ingame 60
+until ready
+wait 2
+expect region Sewers
+expect char Hero
+state start
+cam first 0 10
+shot first-north
+expect lit 20
+cam first 90 10
+shot first-east
+expect lit 20
+cam hero 0 4 5 0 45
+shot above
+expect lit 20
+cam rig 0 1.6 0 0 15
+mode diorama
+wait 0.5
+shot diorama
+expect lit 10
+ui ui

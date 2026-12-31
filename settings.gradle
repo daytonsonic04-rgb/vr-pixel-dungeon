@@ -1,0 +1,24 @@
+//core game code modules
+include ':SPD-classes'
+include ':core'
+
+//platform modules
+include ':android'
+include ':ios'
+include ':desktop'
+
+//service modules
+include ':services'
+    //updates
+    include ':services:updates:debugUpdates'
+    include ':services:updates:githubUpdates'
+    //news
+    include ':services:news:debugNews'
+    include ':services:news:shatteredNews'
+
+//VR version, see quest/docs/DESIGN.md
+include ':quest:bridge'
+include ':quest:desktop-host'
+if (file('quest/android-host/build.gradle').exists()) {
+    include ':quest:android-host'
+}

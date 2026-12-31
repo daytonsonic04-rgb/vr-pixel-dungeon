@@ -1,0 +1,61 @@
+# FAILS IF: the pot behind the secret door cannot be reached, or the way back does not work. LOOK: "filled" shows no recipe for the scroll, "brewed-ui" no runestones
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+wait 1
+debug god on
+debug give ScrollOfTeleportation 2
+debug give PotionOfHealing 3
+debug goto 6
+until depth 6 60
+until ingame 60
+until settled 60
+debug map
+wait 1.5
+debug kill
+wait 1
+go on cell 20 11
+go on cell 20 16
+go on cell 16 18
+go on cell 15 19
+shot at19
+go on cell 14 19
+cam first 180 25
+wait 0.5
+action examine
+wait 0.4
+action examine
+wait 3
+until ready
+expect tile 14 20 5
+go on cell 14 21
+go tile 28
+wait 2
+cam first 180 0
+hand right 0.22 1.15 0.35 0 20
+aim right ui 486 304
+wait 0.6
+click right trigger
+wait 1
+aim right ui 814 312
+wait 0.6
+click right trigger
+wait 1
+ui filled-ui
+shot filled
+aim right ui 639 344
+wait 0.6
+click right trigger
+wait 1.5
+ui brewed-ui
+aim right ui 1250 30
+wait 0.6
+click right trigger
+until ingame 30
+until settled 60
+wait 1
+shot back
+ui back-ui
+

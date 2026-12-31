@@ -1,0 +1,206 @@
+// VR Pixel Dungeon. Copyright (C) 2026 the VR Pixel Dungeon contributors.
+// Free software under the GNU General Public License, version 3 or later; see LICENSE.txt. No warranty.
+//
+// Runs the extruder over every sprite frame of the game without Unity, checks the meshes, reports triangle counts and
+// draws contact sheets with a small software rasteriser. See run.sh.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using SPDVR.Actors;
+using SPDVR.Tests.Actors;
+
+static class Program {
+	static readonly Dictionary<string, Png> textures = new();
+	static string repo;
+	static Png Tex(string p) => textures.TryGetValue(p, out var t) ? t : textures[p] = Png.Load(repo + "/core/src/main/assets/" + p);
+
+	static byte[] Crop(Png t, ManifestFrame f) {
+		var b = new byte[f.W * f.H * 4];
+		for (int y = 0; y < f.H; y++) Buffer.BlockCopy(t.Rgba, ((f.Y + y) * t.W + f.X) * 4, b, y * f.W * 4, f.W * 4);
+		return b;
+	}
+
+	static ExtrudeOptions Options(ManifestFrame f) => f.Name.StartsWith("Plant") && !f.Item ? SpriteLooks.Plant
+		: f.Item ? SpriteLooks.Item(SpriteLooks.Key(f.Texture), f.X, f.Y).Extrude
+		: SpriteLooks.Char(SpriteLooks.Key(f.Texture), f.X, f.Y, f.W, f.H).Extrude;
+
+	static int Main(string[] a) {
+		repo = SpriteManifest.FindRepo(Directory.GetCurrentDirectory());
+		string outDir = a.Length > 0 ? a[0] : ".";
+		string filter = a.Length > 1 ? a[1] : null; // draw only textures whose name contains this
+		Directory.CreateDirectory(outDir);
+		var chars = SpriteManifest.Chars(repo, p => (Tex(p).W, Tex(p).H));
+		var items = SpriteManifest.Items(repo); var plants = SpriteManifest.Plants();
+		var ex = new SpriteExtruder(); int errors = 0;
+		var rows = new List<(ManifestFrame f, int tris, int verts, int soft, double ms)>();
+		var all = chars.Concat(items).Concat(plants).ToList();
+		foreach (var f in all) { ex.Build(Crop(Tex(f.Texture), f), f.W, f.H, f.X, f.Y, Tex(f.Texture).W, Tex(f.Texture).H, Options(f)); } // warm up
+		foreach (var f in all) {
+			var t = Tex(f.Texture); var px = Crop(t, f); var sw = Stopwatch.StartNew();
+			ex.Build(px, f.W, f.H, f.X, f.Y, t.W, t.H, Options(f));
+			double ms = sw.Elapsed.TotalMilliseconds;
+			if (ex.Empty) continue;
+			errors += Check(ex, f, px, Options(f));
+			rows.Add((f, ex.Triangles, ex.VertexCount, (ex.IndexCount - ex.OpaqueIndexCount) / 3, ms));
+		}
+		void Stat(string n, IEnumerable<(ManifestFrame f, int tris, int verts, int soft, double ms)> r) {
+			var l = r.OrderBy(x => x.tris).ToList();
+			Console.WriteLine($"{n}: {l.Count} frames, triangles median {l[l.Count / 2].tris} p95 {l[l.Count * 95 / 100].tris} max {l[^1].tris} ({l[^1].f.Texture} {l[^1].f.X},{l[^1].f.Y}), " +
+				$"translucent in {l.Count(x => x.soft > 0)}, {l.Sum(x => (long)x.verts) * 24 / 1024} KB of vertices, build mean {l.Average(x => x.ms):F3} ms max {l.Max(x => x.ms):F2} ms");
+		}
+		Stat("chars", rows.Where(r => !r.f.Item && !r.f.Name.StartsWith("Plant")));
+		Stat("items", rows.Where(r => r.f.Item)); Stat("plants", rows.Where(r => r.f.Name.StartsWith("Plant") && !r.f.Item));
+		foreach (var g in rows.Where(r => !r.f.Item).GroupBy(r => r.f.Texture).OrderBy(g => -g.Max(r => r.tris)).Take(12))
+			Console.WriteLine($"  {g.Key}: {g.Count()} frames, max {g.Max(r => r.tris)} mean {g.Average(r => r.tris):F0}");
+		foreach (var r in rows.Where(r => r.tris > 3000)) { errors++; Console.WriteLine($"{r.f.Texture} {r.f.X},{r.f.Y}: {r.tris} triangles"); }
+		errors += MimicCheck(ex);
+		Console.WriteLine(errors == 0 ? "all checks passed" : errors + " ERRORS");
+		if (a.Contains("nosheets")) return errors == 0 ? 0 : 1;
+
+		// characters: one line per texture row of a sheet with the first frames; five views of the first, then all as drawn turned
+		var nonEmpty = rows.Select(r => r.f).ToList();
+		var groups = nonEmpty.Where(f => !f.Item && !f.Name.StartsWith("Plant")).GroupBy(f => (f.Texture, f.Y, f.H)).Where(g => filter == null || g.Key.Texture.Contains(filter)).ToList();
+		int page = 0;
+		foreach (var chunk in groups.Chunk(14)) {
+			var s = new Sheet(1500, chunk.Sum(g => Row(g.Key.H)));
+			int y = 0;
+			foreach (var g in chunk) {
+				int rh = Row(g.Key.H); var fr = g.ToList(); int x = 0;
+				var look = SpriteLooks.Char(SpriteLooks.Key(g.Key.Texture), fr[0].X, fr[0].Y, fr[0].W, fr[0].H);
+				int cw = Math.Max(90, fr[0].W * 5 + 20);
+				foreach (var v in Views(look)) { s.Draw(ex, Tex, fr[0], Options(fr[0]), x + cw / 2, y + rh - 14, 5, v.yaw, v.pitch, v.away, look.Glow); x += cw; }
+				foreach (var f in fr.Skip(1)) { if (x + cw > s.W) break; var lk = Options(f); s.Draw(ex, Tex, f, lk, x + cw / 2, y + rh - 14, 5, look.Stance == Stance.Flat ? 0 : 25, look.Stance == Stance.Flat ? 60 : 12, false, look.Glow); x += cw; }
+				y += rh;
+			}
+			s.Save($"{outDir}/chars{page++:D2}.png");
+		}
+		if (filter != null && filter != "items") return errors;
+		var its = nonEmpty.Where(f => f.Item || f.Name.StartsWith("Plant")).ToList(); page = 0;
+		foreach (var chunk in its.Chunk(80)) {
+			var s = new Sheet(1500, 10 * 105); int i = 0;
+			foreach (var f in chunk) {
+				int cx = i % 8 * 187 + 50, cy = i / 8 * 105 + 90; i++;
+				var look = SpriteLooks.Item("items", f.X, f.Y); float lean = f.Item ? look.Lean : 0;
+				s.Draw(ex, Tex, f, Options(f), cx, cy, 5, 25, 15, false, look.Glow, 0);
+				s.Draw(ex, Tex, f, Options(f), cx + 90, cy, 5, 205, 45, true, look.Glow, lean);
+			}
+			s.Save($"{outDir}/items{page++:D2}.png");
+		}
+		return errors;
+	}
+	static int Row(int h) => Math.Max(100, h * 5 + 34);
+
+	static IEnumerable<(float yaw, float pitch, bool away)> Views(CharLook l) {
+		if (l.Stance == Stance.Flat) { yield return (0, 90, false); yield return (0, 30, false); yield return (90, 30, false); yield return (200, 45, false); yield break; }
+		yield return (0, 8, false);     // as drawn
+		yield return (l.Gaze > 75 ? 30 : 38, 8, false); // coming at the viewer
+		yield return (-40, 8, true);    // going away
+		yield return (82, 8, false);    // nearly edge-on
+		yield return (25, 55, false);   // from above, as in the diorama
+	}
+
+	/// FAILS IF a triangle faces inwards, samples a texel outside its frame or an undrawn one, a mesh needs more than 65535
+	/// vertices, or a solid sprite does not enclose at least 0.3 voxels per drawn pixel.
+	/// Triangles must wind clockwise seen from outside (Unity), stay in bounds and sample only drawn texels.
+	static int Check(SpriteExtruder ex, ManifestFrame f, byte[] px, ExtrudeOptions o) {
+		int bad = 0; string where = f.Texture + " " + f.X + "," + f.Y + " " + f.W + "x" + f.H;
+		var t = Tex(f.Texture);
+		if (ex.VertexCount > 65535) { Console.WriteLine(where + ": too many vertices"); bad++; }
+		double volume = 0;
+		for (int i = 0; i < ex.IndexCount; i += 3) {
+			var a = ex.Vertices[ex.Indices[i]]; var b = ex.Vertices[ex.Indices[i + 1]]; var c = ex.Vertices[ex.Indices[i + 2]];
+			double ux = b.X - a.X, uy = b.Y - a.Y, uz = b.Z - a.Z, vx = c.X - a.X, vy = c.Y - a.Y, vz = c.Z - a.Z;
+			double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; // left-handed: points at the clockwise side
+			double d = nx * (a.NX + b.NX + c.NX) + ny * (a.NY + b.NY + c.NY) + nz * (a.NZ + b.NZ + c.NZ);
+			if (d <= 0) { if (bad++ < 3) Console.WriteLine(where + ": triangle " + i / 3 + " faces inwards"); }
+			volume += (a.X * (b.Y * c.Z - b.Z * c.Y) + a.Y * (b.Z * c.X - b.X * c.Z) + a.Z * (b.X * c.Y - b.Y * c.X)) / 6;
+			foreach (var v in new[] { a, b, c }) for (int k = 0; k < 2; k++) {
+				// a texel is good if it is drawn at all and belongs to this frame
+				int tx = (int)((k == 0 ? v.U0 : v.U1) / 65535.0 * t.W), ty = (int)((1 - (k == 0 ? v.V0 : v.V1) / 65535.0) * t.H);
+				if (tx < f.X || ty < f.Y || tx >= f.X + f.W || ty >= f.Y + f.H || t.Rgba[(ty * t.W + tx) * 4 + 3] < SpriteExtruder.MinAlpha) { if (bad++ < 3) Console.WriteLine(where + ": bad texel " + tx + "," + ty); }
+			}
+		}
+		// a closed surface encloses exactly the voxels (overlap adds a little)
+		double voxels = 0; int n = 0;
+		for (int i = 0; i < f.W * f.H; i++) if (px[i * 4 + 3] >= (o.DropOutline ? 140 : SpriteExtruder.MinAlpha)) n++;
+		voxels = volume * 4096;
+		if (voxels <= 0 || (ex.OpaqueIndexCount == ex.IndexCount && voxels < n * 0.3)) { bad++; Console.WriteLine(where + ": volume " + voxels + " of " + n + " px"); }
+		return bad;
+	}
+
+	/// FAILS IF a stealthy mimic (first frame) and the real chest do not give the same solid, or differ more in colour than
+	/// the two original drawings do.
+	/// A stealthy mimic (first frame) and the real chest have to give exactly the same solid with the same colours.
+	static int MimicCheck(SpriteExtruder ex) {
+		int bad = 0;
+		for (int k = 0; k < 4; k++) {
+			var m = new ManifestFrame { Texture = "sprites/mimic.png", Name = "Mimic", X = 0, Y = k * 16, W = 16, H = 16 };
+			var c = new ManifestFrame { Texture = "sprites/items.png", Name = "Chest", X = 64 + 16 * k, Y = 32, W = 16, H = 14, Item = true };
+			var colours = new List<byte[]>();
+			List<string> Dump(ManifestFrame f) {
+				var t = Tex(f.Texture); ex.Build(Crop(t, f), f.W, f.H, f.X, f.Y, t.W, t.H, Options(f));
+				string C(ushort u, ushort v) { int q = ((int)((1 - v / 65535.0) * t.H) * t.W + (int)(u / 65535.0 * t.W)) * 4; colours.Add(t.Rgba.AsSpan(q, 4).ToArray()); return ""; }
+				return Enumerable.Range(0, ex.IndexCount).Select(i => ex.Vertices[ex.Indices[i]]).Select(v => $"{v.X:F3} {v.Y:F3} {v.Z:F3} {v.NX} {v.NY} {v.NZ} {C(v.U0, v.V0)} {C(v.U1, v.V1)}").ToList();
+			}
+			var a = Dump(m); var ca = colours.ToList(); colours.Clear(); var b = Dump(c);
+			int shade = ca.Zip(colours).Max(p => Enumerable.Range(0, 4).Max(i => Math.Abs(p.First[i] - p.Second[i])));
+			// The two drawings of the original game are not quite the same colour; the mesh must not differ by more than they do.
+			byte[] pm = Crop(Tex(m.Texture), m), pc = Crop(Tex(c.Texture), c); int art = 0;
+			for (int i = 0; i < pc.Length; i++) if (pc[i / 4 * 4 + 3] >= 140 && pm[i / 4 * 4 + 3 + (m.H - c.H) * 64] >= 140) art = Math.Max(art, Math.Abs(pc[i] - pm[i + (m.H - c.H) * 64]));
+			Console.WriteLine($"  mimic {k}: mesh colours differ by {shade}, original drawings by {art} of 255");
+			if (shade > art || art > 16) { bad++; Console.WriteLine($"mimic {k}: could be told from its chest by its colours"); }
+			int diff = a.Count != b.Count ? -1 : a.Zip(b).Count(p => p.First != p.Second);
+			if (diff != 0) { bad++; Console.WriteLine($"mimic {k} differs from its chest: {diff} of {b.Count} corners, first {a.Zip(b).FirstOrDefault(p => p.First != p.Second)}"); }
+		}
+		return bad;
+	}
+}
+
+/// Orthographic software renderer with the lighting of SPDVR/Actor in a plain room.
+sealed class Sheet {
+	public readonly int W, H; readonly byte[] rgb; readonly float[] depth;
+	public Sheet(int w, int h) { W = w; H = h; rgb = new byte[w * h * 3]; depth = new float[w * h]; Array.Fill(depth, float.MaxValue); for (int i = 0; i < w * h; i++) { rgb[i * 3] = 92; rgb[i * 3 + 1] = 100; rgb[i * 3 + 2] = 112; } }
+	public void Save(string p) => Png.Save(p, W, H, rgb);
+
+	public void Draw(SpriteExtruder ex, Func<string, Png> tex, ManifestFrame f, ExtrudeOptions o, int cx, int cy, float scale, float yaw, float pitch, bool away, float glow, float lean = 0) {
+		var t = tex(f.Texture); var px = new byte[f.W * f.H * 4];
+		for (int y = 0; y < f.H; y++) Buffer.BlockCopy(t.Rgba, ((f.Y + y) * t.W + f.X) * 4, px, y * f.W * 4, f.W * 4);
+		ex.Build(px, f.W, f.H, f.X, f.Y, t.W, t.H, o);
+		double sy = Math.Sin(yaw * Math.PI / 180), cyw = Math.Cos(yaw * Math.PI / 180), sp = Math.Sin(pitch * Math.PI / 180), cp = Math.Cos(pitch * Math.PI / 180);
+		double sl = Math.Sin(lean * Math.PI / 180), cl = Math.Cos(lean * Math.PI / 180);
+		// screen: x right, y up, z into the screen
+		(double, double, double) R(double x, double y, double z) {
+			(y, z) = (y * cl - z * sl, y * sl + z * cl);
+			(x, z) = (x * cyw + z * sy, -x * sy + z * cyw);
+			return (x, y * cp + z * sp, z * cp - y * sp);
+		}
+		var P = new (double x, double y, double z)[ex.VertexCount]; var L = new double[ex.VertexCount];
+		double ll = Math.Sqrt(0.4 * 0.4 + 0.75 * 0.75 + 0.55 * 0.55);
+		for (int i = 0; i < ex.VertexCount; i++) {
+			var v = ex.Vertices[i]; P[i] = R(v.X * 16 * scale, v.Y * 16 * scale, v.Z * 16 * scale);
+			var n = R(v.NX / 127.0, v.NY / 127.0, v.NZ / 127.0); double len = Math.Sqrt(n.Item1 * n.Item1 + n.Item2 * n.Item2 + n.Item3 * n.Item3);
+			double d = (-0.4 * n.Item1 + 0.75 * n.Item2 - 0.55 * n.Item3) / ll / len;
+			L[i] = 0.55 + 0.6 * Math.Max(0, d * 0.75 + 0.25); L[i] += (1 - L[i]) * glow;
+		}
+		for (int pass = 0; pass < 2; pass++) for (int i = pass == 0 ? 0 : ex.OpaqueIndexCount; i < (pass == 0 ? ex.OpaqueIndexCount : ex.IndexCount); i += 3) {
+			int ia = ex.Indices[i], ib = ex.Indices[i + 1], ic = ex.Indices[i + 2]; var a = P[ia]; var b = P[ib]; var c = P[ic];
+			double area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); if (area >= 0) continue; // clockwise is front
+			int x0 = Math.Max(0, (int)(cx + Math.Min(a.x, Math.Min(b.x, c.x)))), x1 = Math.Min(W - 1, (int)(cx + Math.Max(a.x, Math.Max(b.x, c.x))) + 1);
+			int y0 = Math.Max(0, (int)(cy - Math.Max(a.y, Math.Max(b.y, c.y)))), y1 = Math.Min(H - 1, (int)(cy - Math.Min(a.y, Math.Min(b.y, c.y))) + 1);
+			for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+				double qx = x + 0.5 - cx, qy = cy - y - 0.5;
+				double w0 = ((b.x - qx) * (c.y - qy) - (b.y - qy) * (c.x - qx)) / area, w1 = ((c.x - qx) * (a.y - qy) - (c.y - qy) * (a.x - qx)) / area, w2 = 1 - w0 - w1;
+				if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+				float z = (float)(a.z * w0 + b.z * w1 + c.z * w2); int at = y * W + x; if (z >= depth[at]) continue;
+				var va = ex.Vertices[ia]; var vb = ex.Vertices[ib]; var vc = ex.Vertices[ic];
+				double u = away ? va.U1 * w0 + vb.U1 * w1 + vc.U1 * w2 : va.U0 * w0 + vb.U0 * w1 + vc.U0 * w2, v = away ? va.V1 * w0 + vb.V1 * w1 + vc.V1 * w2 : va.V0 * w0 + vb.V0 * w1 + vc.V0 * w2;
+				int tx = Math.Min(t.W - 1, (int)(u / 65535 * t.W)), ty = Math.Min(t.H - 1, (int)((1 - v / 65535) * t.H)), q = (ty * t.W + tx) * 4;
+				double l = L[ia] * w0 + L[ib] * w1 + L[ic] * w2, al = pass == 0 ? 1 : t.Rgba[q + 3] / 255.0;
+				depth[at] = z;
+				for (int k = 0; k < 3; k++) rgb[at * 3 + k] = (byte)Math.Min(255, t.Rgba[q + k] * l * al + rgb[at * 3 + k] * (1 - al));
+			}
+		}
+	}
+}

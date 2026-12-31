@@ -1,0 +1,25 @@
+# The controls' view in the real app. Run: quest/tools/unity-shot.sh "<this file>" <output folder>
+# FAILS IF: a line times out or an error is logged (exit code); or in the pictures: "start" or "walked" is black or not seen
+# from standing height inside a room; "diorama" does not show the level as a model below eye height in front of the player;
+# "back" is not the same view as "walked".
+until ui 120
+wait 3
+debug newgame WARRIOR 12345
+until ingame 60
+until ready 60
+wait 3
+state before
+shot start
+step 0 -1
+wait 1
+step 0 -1
+wait 1
+until ready
+state after
+shot walked
+mode diorama
+wait 2
+shot diorama
+mode first
+wait 2
+shot back

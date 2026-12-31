@@ -1,0 +1,43 @@
+# FAILS IF: an item window does not open, the scroll asks for no item, nothing is identified
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+wait 1
+debug give ScrollOfIdentify
+debug give ScrollOfUpgrade 3
+debug give PotionOfHealing 2
+debug give ThrowingKnife 5
+debug give WandOfMagicMissile
+wait 1
+cam rig 0 1.6 0 0 5 80
+aim right ui 1080 677
+wait 0.6
+click right trigger
+until window
+wait 0.6
+shot item
+# READ
+aim right ui 1130 738
+wait 0.6
+click right trigger
+wait 0.6
+shot asks
+ui asks-ui
+expect hints choosing on
+cam rig 0 1.6 0 20 25 70
+shot asks-pane
+# the knives are what is unknown: they get their number
+aim right ui 811 677
+wait 0.5
+click right trigger
+wait 1
+shot known
+ui known-ui
+expect hints choosing off
+until ready
+expect log identif
+# throw: a stone from the pane
+cam first 0 10
+shot end

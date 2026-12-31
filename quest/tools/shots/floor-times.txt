@@ -1,0 +1,99 @@
+# How long the main thread works in each frame while a floor is entered: a new game, later floors of every region, a loaded save.
+# FAILS IF: any frame between leaving one place and three seconds in the next takes more than 11 ms of main-thread time on
+# this Mac, a floor is not entered or shown, or an error is logged. The Quest is slower than this; only it can tell its own times.
+limit 600
+until scene WelcomeScene 60
+wait 4
+# a rehearsal, not measured: the desktop player compiles code when it first runs, the headset never does (see FrameWatch)
+debug newgame WARRIOR 12345
+until ingame 60
+until shown 20
+wait 2
+debug goto 6
+until depth 6 60
+until ingame 60
+until shown 20
+wait 2
+# all objects, textures, meshes and materials of the client are made anew from here on
+again
+until connected 60
+until ui 60
+wait 4
+frames start
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 20
+until shown 20
+wait 3
+frames stop new game, floor 1
+expect frame 11
+frames start
+debug goto 2
+until depth 2 60
+until ingame 60
+until settled 20
+until shown 20
+wait 3
+frames stop floor 1 to 2
+expect frame 11
+frames start
+debug goto 6
+until depth 6 60
+until ingame 60
+until settled 20
+until shown 20
+wait 3
+frames stop floor 2 to 6, prison
+expect frame 11
+frames start
+debug goto 11
+until depth 11 60
+until ingame 60
+until settled 20
+until shown 20
+wait 3
+frames stop prison to 11, caves
+expect frame 11
+frames start
+debug goto 16
+until depth 16 60
+until ingame 60
+until settled 20
+until shown 20
+wait 3
+frames stop caves to 16, city
+expect frame 11
+frames start
+debug goto 21
+until depth 21 60
+until ingame 60
+until settled 20
+until shown 20
+wait 3
+frames stop city to 21, halls
+expect frame 11
+frames start
+debug goto 1
+until depth 1 60
+until ingame 60
+until settled 20
+until shown 20
+wait 3
+frames stop halls back to 1
+expect frame 11
+debug goto 7
+until depth 7 60
+until ingame 60
+until ready 30
+debug scene TitleScene
+until scene TitleScene 60
+wait 1
+frames start
+debug load 1
+until depth 7 60
+until ingame 60
+until settled 20
+until shown 20
+wait 3
+frames stop a loaded save, floor 7
+expect frame 11

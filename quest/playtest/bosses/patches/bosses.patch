@@ -1,0 +1,126 @@
+--- a/quest/bridge/src/main/java/com/shatteredpixel/shatteredpixeldungeon/quest/VisualExport.java
++++ b/quest/bridge/src/main/java/com/shatteredpixel/shatteredpixeldungeon/quest/VisualExport.java
+@@ -286,7 +286,28 @@
+ 			dx = rx;
+ 		}
+ 		float x = im.x + im.origin.x + dx, y = im.y + im.origin.y + dy;
+-		if ((layer < SPELL || layer == LEVEL_WALL_VISUAL) && unseen( x, y )) return;
++		float w = Math.abs( im.width * sx );
++		if (layer < SPELL || layer == LEVEL_WALL_VISUAL) {
++			if (w <= 24) {
++				if (unseen( x, y )) return;
++			} else {
++				//a beam: only its piece between the first and the last cell that the fog does not hide
++				double a = Math.toRadians( im.angle );
++				float cos = (float)Math.cos( a ), sin = (float)Math.sin( a );
++				int n = (int)Math.ceil( w / 8 ), from = -1, to = -1;
++				for (int i = 0; i < n; i++) {
++					float d = ((i + 0.5f) / n - 0.5f) * w;
++					if (unseen( x + d * cos, y + d * sin )) continue;
++					if (from == -1) from = i;
++					to = i;
++				}
++				if (from == -1) return;
++				float d = ((from + to + 1f) / n - 1) * w / 2;
++				x += d * cos;
++				y += d * sin;
++				w *= (to + 1f - from) / n;
++			}
++		}
+ 
+ 		int flags = additive || QuestEffects.additive( im ) ? ADDITIVE : 0;
+ 		if (im.flipHorizontal ^ sx < 0) flags |= FLIP_H;
+@@ -299,7 +320,7 @@
+ 		count++;
+ 		visuals.i32( ids.get( im ) ).u8( solid ? PARTICLE : IMAGE ).u8( layer ).u8( flags ).i32( id( owner ) );
+ 		frame( visuals, textures.id( im.texture ), f, im.texture.width, im.texture.height );
+-		visuals.f32( x ).f32( y ).f32( Math.abs( im.width * sx ) ).f32( Math.abs( im.height * sy ) ).f32( im.angle );
++		visuals.f32( x ).f32( y ).f32( w ).f32( Math.abs( im.height * sy ) ).f32( im.angle );
+ 		colours( visuals, im );
+ 		visuals.f32( im instanceof ItemSprite && layer == HEAP ? QuestSprites.dropHeight( (ItemSprite)im ) : Float.NaN );
+ 	}
+--- a/quest/bridge/src/main/java/com/shatteredpixel/shatteredpixeldungeon/quest/BridgeAudio.java
++++ b/quest/bridge/src/main/java/com/shatteredpixel/shatteredpixeldungeon/quest/BridgeAudio.java
+@@ -16,6 +16,8 @@
+ import com.badlogic.gdx.audio.Music;
+ import com.badlogic.gdx.audio.Sound;
+ import com.badlogic.gdx.files.FileHandle;
++import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
++import com.watabou.noosa.audio.Sample;
+ 
+ import java.io.IOException;
+ import java.io.InputStream;
+@@ -61,6 +63,8 @@
+ 
+ 	/** tracks end by the clock, whether a client is there or not */
+ 	void update() {
++		//with the sounds off, those not heard still tell a miss from a hit: see RemoteSound.play
++		if (!Sample.INSTANCE.isEnabled()) Sample.INSTANCE.enable( true );
+ 		for (int i = musics.size() - 1; i >= 0; i--) {
+ 			//a listener may well dispose of others
+ 			if (i < musics.size()) musics.get( i ).checkEnd();
+@@ -181,7 +185,7 @@
+ 
+ 		@Override
+ 		public long play( float volume, float pitch, float pan ) {
+-			sound( asset, volume, pitch, pan );
++			sound( asset, SPDSettings.soundFx() ? volume : 0, pitch, pan );
+ 			return ++plays;
+ 		}
+ 
+--- a/quest/bridge/src/main/java/com/shatteredpixel/shatteredpixeldungeon/quest/Events.java
++++ b/quest/bridge/src/main/java/com/shatteredpixel/shatteredpixeldungeon/quest/Events.java
+@@ -14,17 +14,21 @@
+ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
++import com.shatteredpixel.shatteredpixeldungeon.effects.BannerSprites;
+ import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
+ import com.shatteredpixel.shatteredpixeldungeon.scenes.QuestScenes;
+ import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+ import com.shatteredpixel.shatteredpixeldungeon.sprites.QuestSprites;
++import com.shatteredpixel.shatteredpixeldungeon.ui.Banner;
+ import com.shatteredpixel.shatteredpixeldungeon.ui.QuestUi;
+ import com.shatteredpixel.shatteredpixeldungeon.ui.Toolbar;
+ import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+ import com.watabou.noosa.Camera;
++import com.watabou.noosa.Gizmo;
+ import com.watabou.noosa.QuestNoosa;
+ import com.watabou.noosa.Scene;
+ import com.watabou.noosa.Visual;
++import com.watabou.utils.RectF;
+ import com.watabou.utils.Signal;
+ 
+ import java.util.ArrayList;
+@@ -150,6 +154,22 @@
+ 		shake = 0;
+ 	}
+ 
++	private RectF bossFrame;
++
++	/** the sound alone will not do: a duel won plays it too */
++	private boolean bossBanner( Scene scene ) {
++		synchronized (scene) {
++			for (int i = 0; i < scene.length; i++) {
++				Gizmo g = QuestNoosa.member( scene, i );
++				if (!(g instanceof Banner) || !g.exists) continue;
++				if (bossFrame == null) bossFrame = QuestNoosa.frame( BannerSprites.get( BannerSprites.Type.BOSS_SLAIN ) );
++				RectF f = QuestNoosa.frame( (Banner)g );
++				if (f != null && f.left == bossFrame.left && f.top == bossFrame.top) return true;
++			}
++		}
++		return false;
++	}
++
+ 	/** parts is null outside the dungeon */
+ 	void watch( QuestScenes.Parts parts ) {
+ 		Camera main = Camera.main;
+@@ -187,7 +207,7 @@
+ 		if (left > pickup) add( "pickup", 0, 0, "" );
+ 		pickup = left;
+ 
+-		boolean slain = audio.playedRecently( Assets.Sounds.BOSS );
++		boolean slain = bossBanner( parts.scene );
+ 		if (slain && !bossSlain) add( "bossSlain", 0, 0, "" );
+ 		bossSlain = slain;
+ 

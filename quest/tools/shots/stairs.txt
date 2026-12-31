@@ -1,0 +1,27 @@
+# FAILS IF: no way down by stairs
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+wait 1
+debug god on
+debug map
+wait 0.6
+debug kill
+go on tile 8
+until depth 2 40
+until ingame 40
+until settled 40
+wait 1.5
+cam first 0 5
+shot arrived
+expect depth 2
+expect log descend to floor 2
+go on tile 7
+until depth 1 40
+until ingame 40
+until settled 40
+wait 1.5
+shot back
+expect depth 1

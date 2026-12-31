@@ -1,0 +1,187 @@
+# Draw calls, triangles and garbage of crowded real floors of every region, and what drawing equal solids together saves.
+# FAILS IF: a view of a revealed floor with 22 more creatures on it, those in sight of the hero first, takes 150 draw calls or 400,000
+# triangles, a settled frame of the diorama takes over 200 bytes of managed memory, joining equal solids saves fewer than 15 calls in
+# the diorama of the first floor without its small lights, or anything logs an error.
+# LOOK AT THE PICTURES, they are wrong if: a creature is pink, black, missing, floating or sunk.
+limit 600
+until ui 60
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+debug god on
+debug goto 4
+until depth 4 60
+until ingame 60
+until settled 60
+debug reveal
+wait 0.5
+crowd 22 Rat Rat Rat Gnoll
+wait 2.5
+until settled 60
+cam first 0 5
+stats floor-4-first
+expect draws 150
+expect tris 400000
+shot floor-4-first
+cam first 180 5
+stats floor-4-behind
+expect draws 150
+expect tris 400000
+cam first 0 5
+wait 0.4
+mode diorama
+wait 2
+until settled 60
+cam rig 0 1.6 0 0 40 90
+wait 0.5
+stats floor-4-diorama
+expect draws 150
+expect tris 400000
+expect garbage 200
+shot floor-4-diorama
+# with the small lights on, solids lit by different ones stay apart, so what joining can do is measured without them
+instancing off
+wait 0.2
+stats floor-4-apart
+instancing on
+wait 0.2
+stats floor-4-joined
+lights off
+instancing off
+wait 0.2
+stats floor-4-apart-unlit
+instancing on
+wait 0.2
+stats floor-4-joined-unlit
+expect saved 15
+lights on
+mode first
+wait 1
+debug goto 9
+until depth 9 60
+until ingame 60
+until settled 60
+debug reveal
+wait 0.5
+crowd 22 Skeleton Thief Guard Necromancer DM100
+wait 2.5
+until settled 60
+cam first 0 5
+stats floor-9-first
+expect draws 150
+expect tris 400000
+shot floor-9-first
+cam first 180 5
+stats floor-9-behind
+expect draws 150
+expect tris 400000
+cam first 0 5
+wait 0.4
+mode diorama
+wait 2
+until settled 60
+cam rig 0 1.6 0 0 40 90
+wait 0.5
+stats floor-9-diorama
+expect draws 150
+expect tris 400000
+expect garbage 200
+shot floor-9-diorama
+mode first
+wait 1
+debug goto 13
+until depth 13 60
+until ingame 60
+until settled 60
+debug reveal
+wait 0.5
+crowd 22 Bat Brute Spinner DM200
+wait 2.5
+until settled 60
+cam first 0 5
+stats floor-13-first
+expect draws 150
+expect tris 400000
+shot floor-13-first
+cam first 180 5
+stats floor-13-behind
+expect draws 150
+expect tris 400000
+cam first 0 5
+wait 0.4
+mode diorama
+wait 2
+until settled 60
+cam rig 0 1.6 0 0 40 90
+wait 0.5
+stats floor-13-diorama
+expect draws 150
+expect tris 400000
+expect garbage 200
+shot floor-13-diorama
+mode first
+wait 1
+debug goto 18
+until depth 18 60
+until ingame 60
+until settled 60
+debug reveal
+wait 0.5
+crowd 22 Ghoul Warlock Monk Golem Senior
+wait 2.5
+until settled 60
+cam first 0 5
+stats floor-18-first
+expect draws 150
+expect tris 400000
+shot floor-18-first
+cam first 180 5
+stats floor-18-behind
+expect draws 150
+expect tris 400000
+cam first 0 5
+wait 0.4
+mode diorama
+wait 2
+until settled 60
+cam rig 0 1.6 0 0 40 90
+wait 0.5
+stats floor-18-diorama
+expect draws 150
+expect tris 400000
+expect garbage 200
+shot floor-18-diorama
+mode first
+wait 1
+debug goto 24
+until depth 24 60
+until ingame 60
+until settled 60
+debug reveal
+wait 0.5
+crowd 22 Scorpio Acidic Succubus
+wait 2.5
+until settled 60
+cam first 0 5
+stats floor-24-first
+expect draws 150
+expect tris 400000
+shot floor-24-first
+cam first 180 5
+stats floor-24-behind
+expect draws 150
+expect tris 400000
+cam first 0 5
+wait 0.4
+mode diorama
+wait 2
+until settled 60
+cam rig 0 1.6 0 0 40 90
+wait 0.5
+stats floor-24-diorama
+expect draws 150
+expect tris 400000
+expect garbage 200
+shot floor-24-diorama
+mode first
+wait 1

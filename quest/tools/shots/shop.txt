@@ -1,0 +1,77 @@
+# Sells twenty potions for 600 gold and buys the nearest small food ration for 100 of it.
+# FAILS IF: selling to the shopkeeper does not bring exactly 600 gold, his or the ration's window does not open, B does not end the
+# selling, or buying does not take exactly 100.
+# LOOK, wrong is: goods nearer than 6 cells without a price; a window not in the middle, cut, unreadable or in a wall; no small ration
+# in the inventory pane of "bought-ui"
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+wait 0.8
+debug god on
+debug give PotionOfHealing 20
+debug goto 6
+until depth 6 60
+until ingame 60
+until settled 60
+debug map
+debug reveal
+wait 0.8
+debug kill
+wait 1.5
+debug kill
+wait 1
+go on cell 23 8
+wait 1
+cam first 0 0
+shot shop
+state shop
+go char Shopkeeper
+until window
+wait 0.8
+cam rig 0 1.6 0 0 0 80
+shot keeper
+ui keeper-ui
+state keeper
+aim right ui 640 432
+wait 0.5
+click right trigger
+wait 0.8
+expect hints choosing on
+shot which
+aim right ui 919 677
+wait 0.5
+click right trigger
+until window
+wait 0.6
+shot sell
+ui sell-ui
+state sell
+expect gold 0
+aim right ui 998 730
+wait 0.5
+click right trigger
+wait 1.5
+expect gold 600
+shot sold
+until nowindow
+# the game asks for the next thing to sell, and nobody walks until B ends that
+expect hints choosing on
+click right secondary
+wait 0.6
+expect hints choosing off
+go heap Small
+until window
+wait 0.8
+expect window WndTradeItem
+shot buy
+# BUY
+aim right ui 640 450
+wait 0.5
+click right trigger
+wait 1.5
+until nowindow
+expect gold 500
+shot bought
+ui bought-ui

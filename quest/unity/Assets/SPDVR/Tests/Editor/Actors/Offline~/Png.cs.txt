@@ -1,0 +1,63 @@
+// VR Pixel Dungeon. Copyright (C) 2026 the VR Pixel Dungeon contributors.
+// Free software under the GNU General Public License, version 3 or later; see LICENSE.txt. No warranty.
+using System;
+using System.IO;
+using System.IO.Compression;
+
+/// Just enough PNG for this project's assets: 8 bit or less, grey, RGB, palette, with alpha, not interlaced.
+public sealed class Png {
+	public int W, H; public byte[] Rgba;
+
+	public static Png Load(string path) {
+		var d = File.ReadAllBytes(path); int p = 8, depth = 0, type = 0;
+		var png = new Png(); var idat = new MemoryStream(); byte[] pal = null, trns = null;
+		int I(int o) => d[o] << 24 | d[o + 1] << 16 | d[o + 2] << 8 | d[o + 3];
+		while (p < d.Length) {
+			int len = I(p); string t = System.Text.Encoding.ASCII.GetString(d, p + 4, 4); int q = p + 8;
+			if (t == "IHDR") { png.W = I(q); png.H = I(q + 4); depth = d[q + 8]; type = d[q + 9]; if (d[q + 12] != 0 || depth == 16) throw new NotSupportedException(path); }
+			else if (t == "PLTE") pal = d.AsSpan(q, len).ToArray();
+			else if (t == "tRNS") trns = d.AsSpan(q, len).ToArray();
+			else if (t == "IDAT") idat.Write(d, q, len);
+			p = q + len + 4;
+		}
+		int ch = type switch { 0 => 1, 2 => 3, 3 => 1, 4 => 2, _ => 4 };
+		int bpp = Math.Max(1, ch * depth / 8), stride = (png.W * ch * depth + 7) / 8;
+		idat.Position = 0;
+		var raw = new MemoryStream(); using (var z = new ZLibStream(idat, CompressionMode.Decompress)) z.CopyTo(raw);
+		var r = raw.ToArray(); var o = new byte[png.W * png.H * 4]; var prev = new byte[stride]; var cur = new byte[stride];
+		for (int y = 0; y < png.H; y++) {
+			int f = r[y * (stride + 1)];
+			for (int x = 0; x < stride; x++) {
+				int a = x >= bpp ? cur[x - bpp] : 0, b = prev[x], c = x >= bpp ? prev[x - bpp] : 0, v = r[y * (stride + 1) + 1 + x], pr = 0;
+				if (f == 1) pr = a; else if (f == 2) pr = b; else if (f == 3) pr = (a + b) / 2;
+				else if (f == 4) { int e = a + b - c, pa = Math.Abs(e - a), pb = Math.Abs(e - b), pc = Math.Abs(e - c); pr = pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+				cur[x] = (byte)(v + pr);
+			}
+			for (int x = 0; x < png.W; x++) {
+				int S(int k) { if (depth == 8) return cur[x * ch + k]; int bit = x * depth; return cur[bit / 8] >> (8 - depth - bit % 8) & (1 << depth) - 1; }
+				int i = (y * png.W + x) * 4; byte R, G, B, A = 255;
+				if (type == 3) { int c = S(0); R = pal[c * 3]; G = pal[c * 3 + 1]; B = pal[c * 3 + 2]; if (trns != null && c < trns.Length) A = trns[c]; }
+				else if (ch < 3) { R = G = B = (byte)(S(0) * 255 / ((1 << depth) - 1)); if (ch == 2) A = (byte)S(1); }
+				else { R = (byte)S(0); G = (byte)S(1); B = (byte)S(2); if (ch == 4) A = (byte)S(3); }
+				o[i] = R; o[i + 1] = G; o[i + 2] = B; o[i + 3] = A;
+			}
+			(prev, cur) = (cur, prev);
+		}
+		png.Rgba = o; return png;
+	}
+
+	public static void Save(string path, int w, int h, byte[] rgb) {
+		using var f = File.Create(path);
+		f.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+		void Chunk(string t, byte[] b) {
+			var m = new byte[b.Length + 4]; System.Text.Encoding.ASCII.GetBytes(t, 0, 4, m, 0); b.CopyTo(m, 4);
+			uint c = 0xffffffff; foreach (var x in m) { c ^= x; for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? c >> 1 ^ 0xEDB88320 : c >> 1; } c = ~c;
+			f.Write(Be(b.Length)); f.Write(m); f.Write(Be((int)c));
+		}
+		static byte[] Be(int v) => new[] { (byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v };
+		var hd = new byte[13]; Be(w).CopyTo(hd, 0); Be(h).CopyTo(hd, 4); hd[8] = 8; hd[9] = 2; Chunk("IHDR", hd);
+		var ms = new MemoryStream();
+		using (var z = new ZLibStream(ms, CompressionLevel.Fastest, true)) for (int y = 0; y < h; y++) { z.WriteByte(0); z.Write(rgb, y * w * 3, w * 3); }
+		Chunk("IDAT", ms.ToArray()); Chunk("IEND", Array.Empty<byte>());
+	}
+}

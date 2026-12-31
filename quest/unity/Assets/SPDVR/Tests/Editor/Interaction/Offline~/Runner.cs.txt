@@ -1,0 +1,35 @@
+// VR Pixel Dungeon. Copyright (C) 2026 the VR Pixel Dungeon contributors.
+// Free software under the GNU General Public License, version 3 or later; see LICENSE.txt. No warranty.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+static class Runner {
+	static int bad, ran;
+	static void Run(MethodInfo m, object[] args, string name) {
+		ran++;
+		try { m.Invoke(Activator.CreateInstance(m.DeclaringType), args); Console.WriteLine("pass " + name); }
+		catch (TargetInvocationException e) {
+			bad++;
+			Console.WriteLine("FAIL " + name + ": " + e.InnerException.GetType().Name + " " + e.InnerException.Message + "\n" + string.Join("\n", (e.InnerException.StackTrace ?? "").Split('\n').Where(l => l.Contains("SPDVR")).Take(4)));
+		}
+	}
+	static IEnumerable<object> Values(ParameterInfo p) {
+		var a = p.GetCustomAttributesData().First(d => d.AttributeType.Name == "ValuesAttribute").ConstructorArguments;
+		var all = a.Count == 1 && a[0].Value is IEnumerable<CustomAttributeTypedArgument> list ? list.ToList() : a.ToList();
+		if (all.Count > 0) return all.Select(v => p.ParameterType.IsEnum ? Enum.ToObject(p.ParameterType, v.Value) : v.Value);
+		return p.ParameterType == typeof(bool) ? new object[] { false, true } : Enum.GetValues(p.ParameterType).Cast<object>();
+	}
+	static int Main(string[] want) {
+		foreach (var type in typeof(Runner).Assembly.GetTypes().Where(t => t.Name.EndsWith("Tests")).OrderBy(t => t.Name))
+			foreach (var m in type.GetMethods().Where(m => m.GetCustomAttributes().Any(a => a.GetType().Name == "TestAttribute"))) {
+				if (want.Length > 0 && !want.Any(w => m.Name.Contains(w))) continue;
+				// every combination of [Values(...)]; a bool or enum without values takes all it has
+				var cases = new List<object[]> { new object[0] };
+				foreach (var p in m.GetParameters()) cases = cases.SelectMany(c => Values(p).Select(v => c.Append(v).ToArray())).ToList();
+				foreach (var c in cases) Run(m, c, type.Name + "." + m.Name + (c.Length > 0 ? "(" + string.Join(",", c) + ")" : ""));
+			}
+		Console.WriteLine((ran - bad) + " of " + ran + " passed");
+		return bad == 0 && ran > 0 ? 0 : 1;
+	}
+}

@@ -1,0 +1,512 @@
+// The original game as a headless Android library for the Unity app. See README.md.
+//   :quest:android-host:exportToUnity   checks everything below, then writes the library into the Unity project
+//   :quest:android-host:verifyExport    only the checks
+//   :quest:android-host:testDebugUnitTest   runs the real game on the host code in this JVM
+
+import com.android.build.api.artifact.ScopedArtifact
+import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.variant.ScopedArtifacts
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.FieldVisitor
+import org.objectweb.asm.Handle
+import org.objectweb.asm.Label
+import org.objectweb.asm.MethodVisitor
+import org.objectweb.asm.Opcodes
+import org.objectweb.asm.Type
+
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.zip.ZipFile
+
+apply plugin: 'com.android.library'
+
+def abi = 'arm64-v8a'
+def minApi = 32
+def buildTools = '36.0.0'
+def platform = 'android-36'
+
+android {
+    namespace 'com.shatteredpixel.shatteredpixeldungeon.quest.android'
+    //fixed to what comes with Unity 6000.3.31f1, so that nothing has to be installed
+    compileSdk 36
+    //or it adds the Kotlin library, which other parts of Unity's build may bring as well
+    enableKotlin = false
+    buildToolsVersion buildTools
+    compileOptions.sourceCompatibility = compileOptions.targetCompatibility = appJavaCompatibility
+
+    buildFeatures.buildConfig = true
+    defaultConfig {
+        minSdk minApi
+        buildConfigField 'String', 'GAME_VERSION', '"' + appVersionName + '"'
+        buildConfigField 'int', 'GAME_VERSION_CODE', appVersionCode.toString()
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+
+    testOptions.unitTests {
+        returnDefaultValues = true
+        //gives Robolectric the assets
+        includeAndroidResources = true
+    }
+    //what unityAar packs, for the tests
+    sourceSets.debug.assets.srcDirs = [new File(project(':core').projectDir, 'src/main/assets')]
+}
+
+configurations {
+    //the native libraries for the headset
+    natives { transitive = false }
+    //Android 12L itself, for Robolectric. Resolved by Gradle, so that a test never downloads anything
+    androidRuntime { transitive = false }
+}
+
+dependencies {
+    implementation project(':quest:bridge')
+    implementation project(':core')
+    implementation project(':services')
+    implementation "com.badlogicgames.gdx:gdx-freetype:$gdxVersion"
+    //only the classes in backendClasses are used, and none of those needs androidx
+    implementation("com.badlogicgames.gdx:gdx-backend-android:$gdxVersion") { transitive = false }
+
+    natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-$abi"
+    natives "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-$abi"
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.16'
+    androidRuntime 'org.robolectric:android-all-instrumented:12.1-robolectric-8229987-i7'
+    testRuntimeOnly "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
+    testRuntimeOnly "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-desktop"
+}
+
+def androidRuntimeDir = tasks.register('androidRuntimeDir', Sync) {
+    from configurations.androidRuntime
+    into layout.buildDirectory.dir('robolectric')
+}
+
+tasks.withType(Test).configureEach {
+    dependsOn androidRuntimeDir
+    systemProperty 'robolectric.offline', 'true'
+    systemProperty 'robolectric.dependency.dir', layout.buildDirectory.dir('robolectric').get().asFile.absolutePath
+    //the game is full of static state, so each class gets a JVM of its own
+    forkEvery = 1
+    maxHeapSize = '1g'
+    systemProperty 'spdvr.assets', new File(project(':core').projectDir, 'src/main/assets').absolutePath
+    testLogging.exceptionFormat = 'full'
+}
+
+// *** the library for Unity: one aar with everything in it ***
+
+//What is used of libGDX's Android backend. The rest needs an AndroidApplication, a view and androidx.core, and a copy
+// of androidx in here would clash with the one that Unity adds
+def backendClasses = ['AndroidGL20', 'AndroidFiles', 'DefaultAndroidFiles', 'AndroidFileHandle',
+                      'AndroidZipFileHandle', 'ZipResourceFile', 'APKExpansionSupport', 'AndroidPreferences',
+                      'AndroidClipboard']
+
+/** hands over the compiled classes of this module */
+abstract class OwnClasses extends DefaultTask {
+    @InputFiles @PathSensitive(PathSensitivity.RELATIVE) abstract ListProperty<RegularFile> getJars()
+    @InputFiles @PathSensitive(PathSensitivity.RELATIVE) abstract ListProperty<Directory> getDirs()
+    @OutputDirectory abstract DirectoryProperty getOutput()
+    @Inject abstract FileSystemOperations getFs()
+    @Inject abstract ArchiveOperations getArchives()
+
+    @TaskAction void run() {
+        fs.sync {
+            into output
+            from dirs
+            jars.get().each { from archives.zipTree(it) }
+            duplicatesStrategy = DuplicatesStrategy.FAIL
+        }
+    }
+}
+
+def ownClasses = tasks.register('ownClasses', OwnClasses) { output = layout.buildDirectory.dir('spdvr/own') }
+def dependencyJars = files()
+def manifest = objects.fileProperty()
+
+androidComponents.onVariants(androidComponents.selector().withBuildType('release')) { variant ->
+    variant.artifacts.forScope(ScopedArtifacts.Scope.PROJECT).use(ownClasses)
+            .toGet(ScopedArtifact.CLASSES.INSTANCE, { it.jars }, { it.dirs })
+    manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST.INSTANCE))
+    dependencyJars.from(variant.runtimeConfiguration.incoming.artifactView {
+        attributes.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, 'android-classes-jar')
+    }.files)
+}
+
+def reproducible = { AbstractArchiveTask task ->
+    task.preserveFileTimestamps = false
+    task.reproducibleFileOrder = true
+}
+
+//duplicate classes are an error, here and not only in Unity's build
+def mergedJar = tasks.register('mergedJar', Zip) {
+    reproducible(it)
+    archiveFileName = 'classes.jar'
+    destinationDirectory = layout.buildDirectory.dir('spdvr')
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    includeEmptyDirs = false
+    inputs.property('backendClasses', backendClasses)
+    from ownClasses
+    from dependencyJars.elements.map { jars -> jars.collect { it.asFile }.sort { it.name }.collect { zipTree(it) } }
+    exclude 'META-INF/**', 'module-info.class', '**/*.gwt.xml', '**/*.java'
+    //part of Android, whose class loader would never look at this copy
+    exclude 'org/json/**'
+    exclude { e ->
+        def prefix = 'com/badlogic/gdx/backends/android/'
+        e.path.startsWith(prefix) && !e.directory &&
+                !(e.path.substring(prefix.length()).replaceAll(/(\$.*)?\.class$/, '') in backendClasses)
+    }
+}
+
+def nativeLibs = tasks.register('nativeLibs', Sync) {
+    into layout.buildDirectory.dir("spdvr/jni/$abi")
+    from(configurations.natives.incoming.files.elements.map { jars -> jars.collect { zipTree(it.asFile) } }) { include '*.so' }
+}
+
+def assetsDir = new File(project(':core').projectDir, 'src/main/assets')
+
+def unityAar = tasks.register('unityAar', Zip) {
+    reproducible(it)
+    archiveFileName = 'spdvr.aar'
+    destinationDirectory = layout.buildDirectory.dir('spdvr')
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    includeEmptyDirs = false
+    from manifest
+    from mergedJar
+    from('consumer-rules.pro') { rename { 'proguard.txt' } }
+    from(nativeLibs) { into "jni/$abi" }
+    from(assetsDir) { into 'assets' }
+    from(resources.text.fromString('').asFile('UTF-8')) { rename { 'R.txt' } }
+}
+
+// *** checks ***
+
+def sdk = androidComponents.sdkComponents.sdkDirectory
+def platformJar = sdk.map { it.file("platforms/$platform/android.jar") }
+def apiDatabase = sdk.map { it.file("platforms/$platform/data/api-versions.xml") }
+def d8Jar = sdk.map { it.file("build-tools/$buildTools/lib/d8.jar") }
+
+/** Every reference to something outside of the library must exist on the oldest supported Android version. */
+abstract class CheckApi extends DefaultTask {
+    @InputFile @PathSensitive(PathSensitivity.NONE) abstract RegularFileProperty getJar()
+    @InputFile @PathSensitive(PathSensitivity.NONE) abstract RegularFileProperty getDatabase()
+    @Input abstract Property<Integer> getApi()
+    /** classes that are known to be missing and are never reached */
+    @Input abstract ListProperty<String> getAbsent()
+    @OutputFile abstract RegularFileProperty getReport()
+
+    /** there since API 1, but from a superclass that is not public and so is not in the database */
+    static final List<String> INHERITED = ['getChars', 'setCharAt', 'setLength', 'trimToSize']
+
+    @Internal Map<String, Map> known = [:]
+    @Internal Set<String> own = new HashSet<>()
+    @Internal TreeSet<String> problems = new TreeSet<>()
+
+    @TaskAction void run() {
+        def parser = new groovy.xml.XmlParser(false, false)
+        parser.parse(database.get().asFile).children().each { c ->
+            if (c.name() != 'class') return
+            def e = [since: level(c.'@since', 1), removed: level(c.'@removed', 9999), parents: [], members: [:]]
+            c.children().each { m ->
+                if (m.name() in ['extends', 'implements']) {
+                    if (level(m.'@since', 1) <= api.get() && level(m.'@removed', 9999) > api.get()) e.parents << m.'@name'
+                } else if (m.name() in ['method', 'field']) {
+                    e.members[m.'@name'] = [level(m.'@since', e.since), level(m.'@removed', 9999)]
+                }
+            }
+            known[c.'@name'] = e
+        }
+        def zip = new ZipFile(jar.get().asFile)
+        def classes = zip.entries().findAll { it.name.endsWith('.class') }
+        classes.each { own << (it.name - '.class') }
+        //anything else could clash with what another plugin of the Unity project brings
+        def foreign = own.findAll { !(it ==~ /com\/(shatteredpixel|watabou|badlogic)\/.*/) }
+        if (foreign) problems << "classes from other libraries: ${foreign.sort().take(10)}".toString()
+        classes.each { scan(it.name - '.class', zip.getInputStream(it).bytes) }
+        zip.close()
+        report.get().asFile.text = "checked ${classes.size()} classes against API ${api.get()}\n" + problems.join('\n')
+        if (problems) throw new GradleException("not available at API ${api.get()}:\n" + problems.join('\n'))
+        logger.lifecycle("checkApi: ${classes.size()} classes only use what exists at API ${api.get()}")
+    }
+
+    //newer databases also have levels such as 36.1
+    static int level(String s, int def_) { s == null ? def_ : (int) Double.parseDouble(s) }
+
+    boolean ignored(String c) { absent.get().any { c == it || (it.endsWith('/') && c.startsWith(it)) } }
+
+    boolean type(String c, String from) {
+        while (c.startsWith('[')) c = c.substring(1)
+        if (c.length() == 1) return false
+        if (c.startsWith('L') && c.endsWith(';')) c = c.substring(1, c.length() - 1)
+        if (c in own || ignored(c)) return false
+        def e = known[c]
+        if (e == null) { problems << "class $c (missing), used by $from".toString(); return false }
+        if (e.since > api.get() || e.removed <= api.get()) {
+            problems << "class $c (since $e.since), used by $from".toString()
+            return false
+        }
+        return true
+    }
+
+    void descriptor(Type t, String from) {
+        if (t.sort == Type.METHOD) { t.argumentTypes.each { descriptor(it, from) }; descriptor(t.returnType, from) }
+        else if (t.sort == Type.ARRAY) descriptor(t.elementType, from)
+        else if (t.sort == Type.OBJECT) type(t.internalName, from)
+    }
+
+    /** null if not found, otherwise the lowest API level that has it */
+    Integer find(String c, String member) {
+        def e = known[c]
+        if (e == null) return null
+        Integer best = null
+        def m = e.members[member]
+        if (m != null && m[1] > api.get()) best = Math.max(m[0], e.since)
+        e.parents.each { p ->
+            def s = find(p, member)
+            if (s != null && (best == null || s < best)) best = s
+        }
+        return best
+    }
+
+    void member(String owner, String name, String desc, boolean method, String from) {
+        if (owner.startsWith('[')) return
+        if (!type(owner, from)) return
+        //these take any signature
+        if (owner in ['java/lang/invoke/MethodHandle', 'java/lang/invoke/VarHandle']) return
+        //the database has fields by name only
+        def s = find(owner, method ? name + desc : name)
+        if (s == null && method) s = find('java/lang/Object', name + desc)
+        if (s == null && owner in ['java/lang/StringBuilder', 'java/lang/StringBuffer'] && name in INHERITED) return
+        //libcore marks these overloads as @CovariantReturnType(presentAfter = 28), so they are there from API 29 on,
+        // but the database only has the ones that return a Buffer
+        if (s == null && api.get() >= 29 && owner ==~ /java\/nio\/\w+Buffer/ && desc.endsWith(")L$owner;")
+                && name in ['position', 'limit', 'mark', 'reset', 'clear', 'flip', 'rewind']) return
+        if (s == null) problems << "$owner.$name$desc (missing), used by $from".toString()
+        else if (s > api.get()) problems << "$owner.$name$desc (since $s), used by $from".toString()
+    }
+
+    void handle(Handle h, String from) {
+        //lambdas and string concatenation are compiled away by D8
+        if (h.owner in ['java/lang/invoke/LambdaMetafactory', 'java/lang/invoke/StringConcatFactory']) return
+        member(h.owner, h.name, h.desc, h.tag > Opcodes.H_PUTSTATIC, from)
+    }
+
+    void scan(String self, byte[] bytes) {
+        new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override void visit(int v, int a, String n, String sig, String sup, String[] itf) {
+                if (sup != null) type(sup, self)
+                itf.each { type(it, self) }
+            }
+            @Override FieldVisitor visitField(int a, String n, String d, String sig, Object value) {
+                descriptor(Type.getType(d), self)
+                return null
+            }
+            @Override MethodVisitor visitMethod(int a, String n, String d, String sig, String[] ex) {
+                def from = "$self.$n".toString()
+                descriptor(Type.getMethodType(d), from)
+                ex.each { type(it, from) }
+                return new MethodVisitor(Opcodes.ASM9) {
+                    @Override void visitTypeInsn(int op, String t) { type(t, from) }
+                    @Override void visitFieldInsn(int op, String o, String fn, String fd) { member(o, fn, fd, false, from) }
+                    @Override void visitMethodInsn(int op, String o, String mn, String md, boolean itf) {
+                        member(o, mn, md, true, from)
+                    }
+                    @Override void visitInvokeDynamicInsn(String in_, String id, Handle b, Object... args) {
+                        handle(b, from)
+                        args.each { if (it instanceof Handle) handle(it, from) }
+                    }
+                    @Override void visitLdcInsn(Object value) { if (value instanceof Type) descriptor(value, from) }
+                    @Override void visitMultiANewArrayInsn(String md, int dims) { descriptor(Type.getType(md), from) }
+                    @Override void visitTryCatchBlock(Label s, Label e, Label h, String t) { if (t != null) type(t, from) }
+                }
+            }
+        }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES)
+    }
+}
+
+def checkApi = tasks.register('checkApi', CheckApi) {
+    jar = mergedJar.flatMap { it.archiveFile }
+    database = apiDatabase
+    //the property is only there to see the check fail, e.g. -Pspdvr.checkApi=28
+    api = providers.gradleProperty('spdvr.checkApi').map { it as Integer }.orElse(minApi)
+    absent = []
+    report = layout.buildDirectory.file('spdvr/check-api.txt')
+}
+
+/** Dexes the library, and compares the classes that come out with the ones that went in. */
+abstract class CheckDex extends DefaultTask {
+    @InputFile @PathSensitive(PathSensitivity.NONE) abstract RegularFileProperty getJar()
+    @InputFile @PathSensitive(PathSensitivity.NONE) abstract RegularFileProperty getAndroidJar()
+    @InputFile @PathSensitive(PathSensitivity.NONE) abstract RegularFileProperty getTool()
+    @Optional @InputFile @PathSensitive(PathSensitivity.NONE) abstract RegularFileProperty getRules()
+    @Input abstract Property<Integer> getApi()
+    @OutputFile abstract RegularFileProperty getDex()
+    @OutputFile abstract RegularFileProperty getReport()
+    @Inject abstract ExecOperations getExec()
+
+    @TaskAction void run() {
+        def r8 = rules.present
+        def arguments = ['--release', '--min-api', api.get(), '--lib', androidJar.get().asFile,
+                         '--output', dex.get().asFile]
+        if (r8) arguments += ['--pg-conf', rules.get().asFile]
+        arguments << jar.get().asFile
+        def text = new ByteArrayOutputStream()
+        def result = exec.javaexec {
+            classpath = project.files(tool)
+            mainClass = r8 ? 'com.android.tools.r8.R8' : 'com.android.tools.r8.D8'
+            maxHeapSize = '2g'
+            args = arguments
+            standardOutput = text
+            errorOutput = text
+            ignoreExitValue = true
+        }
+        if (result.exitValue != 0) throw new GradleException("dexing failed:\n$text")
+
+        def before = new TreeSet<String>()
+        new ZipFile(jar.get().asFile).withCloseable { zip ->
+            zip.entries().findAll { it.name.endsWith('.class') }.each { before << (it.name - '.class') }
+        }
+        def after = new HashMap<String, Integer>()
+        int files = 0
+        new ZipFile(dex.get().asFile).withCloseable { zip ->
+            zip.entries().findAll { it.name.endsWith('.dex') }.each { files++; after.putAll(classesIn(zip.getInputStream(it).bytes)) }
+        }
+        def lost = before.findAll { !after.containsKey(it) }
+        def summary = "${r8 ? 'R8' : 'D8'}: ${before.size()} classes in, ${after.size()} out in $files dex files, " +
+                "${lost.size()} of the original names lost"
+        report.get().asFile.text = "$summary\n${lost.join('\n')}\n$text"
+        logger.lifecycle(summary)
+        if (text.toString().contains('Warning')) logger.lifecycle(text.toString())
+        if (lost) throw new GradleException("$summary:\n${lost.take(50).join('\n')}")
+    }
+
+    /** the names of the classes defined in a dex file, see "Dalvik executable format" */
+    static Map<String, Integer> classesIn(byte[] bytes) {
+        def b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        int strings = b.getInt(0x3c), types = b.getInt(0x44), count = b.getInt(0x60), defs = b.getInt(0x64)
+        def result = [:]
+        for (int i = 0; i < count; i++) {
+            int at = b.getInt(strings + 4 * b.getInt(types + 4 * b.getInt(defs + 32 * i)))
+            while (bytes[at] < 0) at++   //the length, as uleb128
+            int end = ++at
+            while (bytes[end] != 0) end++
+            result[new String(bytes, at + 1, end - at - 2, 'UTF-8')] = i
+        }
+        return result
+    }
+}
+
+def checkD8 = tasks.register('checkD8', CheckDex) {
+    dex = layout.buildDirectory.file('spdvr/d8.zip')
+    report = layout.buildDirectory.file('spdvr/check-d8.txt')
+}
+//as if Unity's "minify" was on, with nothing but the rules in the aar
+def checkR8 = tasks.register('checkR8', CheckDex) {
+    rules = file('consumer-rules.pro')
+    dex = layout.buildDirectory.file('spdvr/r8.zip')
+    report = layout.buildDirectory.file('spdvr/check-r8.txt')
+    mustRunAfter checkD8
+}
+[checkD8, checkR8].each {
+    it.configure {
+        jar = mergedJar.flatMap { it.archiveFile }
+        androidJar = platformJar
+        tool = d8Jar
+        api = minApi
+    }
+}
+
+/** Android devices with 16 KB memory pages cannot load a library whose segments are aligned to less. */
+abstract class CheckNatives extends DefaultTask {
+    @InputDirectory @PathSensitive(PathSensitivity.RELATIVE) abstract DirectoryProperty getLibs()
+    @Input abstract ListProperty<String> getExpected()
+    @OutputFile abstract RegularFileProperty getReport()
+
+    @TaskAction void run() {
+        def lines = [], bad = []
+        def found = libs.get().asFile.listFiles().findAll { it.name.endsWith('.so') }.sort { it.name }
+        if (found*.name != expected.get()) bad << "expected ${expected.get()}, found ${found*.name}"
+        found.each { so ->
+            def b = ByteBuffer.wrap(so.bytes).order(ByteOrder.LITTLE_ENDIAN)
+            if (b.getInt(0) != 0x464c457f || b.get(4) != 2 || (b.getShort(18) & 0xffff) != 183) {
+                bad << "$so.name is not an arm64 ELF file"
+                return
+            }
+            long table = b.getLong(32)
+            int size = b.getShort(54), count = b.getShort(56)
+            def aligns = []
+            for (int i = 0; i < count; i++) {
+                int p = (int) (table + i * size)
+                if (b.getInt(p) != 1) continue
+                long offset = b.getLong(p + 8), address = b.getLong(p + 16), align = b.getLong(p + 48)
+                aligns << align
+                if (align < 0x4000 || (address - offset) % 0x4000 != 0) bad << "$so.name: segment $i aligned to $align"
+            }
+            lines << "$so.name: ${so.length()} bytes, load segments aligned to $aligns"
+        }
+        report.get().asFile.text = (lines + bad).join('\n')
+        lines.each { logger.lifecycle(it) }
+        if (bad) throw new GradleException(bad.join('\n'))
+    }
+}
+
+def checkNatives = tasks.register('checkNatives', CheckNatives) {
+    libs.fileProvider(nativeLibs.map { it.destinationDir })
+    dependsOn nativeLibs
+    expected = ['libgdx-freetype.so', 'libgdx.so']
+    report = layout.buildDirectory.file('spdvr/check-natives.txt')
+}
+
+/** The assets share one folder with Unity's own, and aapt silently leaves out some file names. */
+abstract class CheckAssets extends DefaultTask {
+    @InputFile @PathSensitive(PathSensitivity.NONE) abstract RegularFileProperty getAar()
+    @InputDirectory @PathSensitive(PathSensitivity.RELATIVE) abstract DirectoryProperty getAssets()
+    @OutputFile abstract RegularFileProperty getReport()
+
+    @TaskAction void run() {
+        def bad = []
+        def source = [] as TreeSet
+        project.fileTree(assets).visit { if (!it.directory) source << it.path }
+        def packed = [] as TreeSet
+        new ZipFile(aar.get().asFile).withCloseable { zip ->
+            zip.entries().each { if (it.name.startsWith('assets/') && !it.directory) packed << it.name.substring(7) }
+            ['AndroidManifest.xml', 'classes.jar', 'proguard.txt', 'R.txt'].each {
+                if (zip.getEntry(it) == null) bad << "no $it in the aar"
+            }
+        }
+        if (source != packed) bad << "not packed: ${source - packed}, unexpected: ${packed - source}"
+        packed.each { path ->
+            def parts = path.split('/') as List
+            if (parts[0] == 'bin' || parts[0].toLowerCase().startsWith('unity') || parts[0] == 'aa') bad << "$path clashes with Unity"
+            if (parts.any { it.startsWith('.') || it.endsWith('~') } || parts.init().any { it.startsWith('_') }) bad << "$path is ignored by aapt"
+        }
+        def lower = packed.groupBy { it.toLowerCase() }.findAll { it.value.size() > 1 }
+        if (lower) bad << "names that differ only in case: $lower"
+        report.get().asFile.text = "${packed.size()} assets in ${packed.collect { it.split('/')[0] }.toSet().sort()}\n" + bad.join('\n')
+        logger.lifecycle(report.get().asFile.text.trim())
+        if (bad) throw new GradleException(bad.join('\n'))
+    }
+}
+
+def checkAssets = tasks.register('checkAssets', CheckAssets) {
+    aar = unityAar.flatMap { it.archiveFile }
+    assets = assetsDir
+    report = layout.buildDirectory.file('spdvr/check-assets.txt')
+}
+
+def verifyExport = tasks.register('verifyExport') {
+    group = 'spdvr'
+    description = 'Checks the library for Unity: API level, dexing, keep rules, native libraries, assets.'
+    dependsOn checkApi, checkD8, checkR8, checkNatives, checkAssets
+}
+
+// *** export ***
+
+tasks.register('exportToUnity', Copy) {
+    group = 'spdvr'
+    description = 'Checks the library and writes it into the Unity project.'
+    dependsOn verifyExport
+    into rootProject.file('quest/unity/Assets/Plugins/Android/spdvr')
+    from unityAar
+    //keeps the folder out of git, together with the .meta file that Unity adds
+    from(resources.text.fromString('*\n').asFile('UTF-8')) { rename { '.gitignore' } }
+}

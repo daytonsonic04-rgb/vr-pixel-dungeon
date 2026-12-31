@@ -1,0 +1,74 @@
+# The UI with the real game. Run: quest/tools/unity-shot.sh "<this file>" <output folder>
+# FAILS IF: a line times out or an error is logged (exit code), or in the pictures: the title is not one large panel in
+# the hall, with the card of the controls to its right on the first start; in the dungeon a part of the HUD is cut, doubled, mirrored or missing (toolbar below, log left,
+# inventory right; the status with the small menu beside it only while a left hand is tracked); the item window or the journal is not alone in the middle, or HUD art
+# shows in it;
+# the targeting prompt is missing or not above eye height; the toolbar's text or the log cannot
+# be read; the keyboard is missing, cut or covers the note's text; the typed text, with its accent, is not in the note.
+until ui 120
+wait 4
+cam rig 0 1.6 0 0 2 80
+wait 1
+shot title
+ui title-ui
+debug newgame WARRIOR 12345
+until scene InterlevelScene 20
+wait 5
+# the story of the first floor waits for its button
+shot story
+tap 640 558
+until ingame 60
+until ready 60
+wait 3
+state start
+cam rig 0 1.6 0 0 20 85
+wait 2
+shot hud
+ui hud-ui
+# an item in the inventory pane
+tap 757 680
+until window 10
+wait 1
+cam rig 0 1.6 0 0 4 80
+wait 1
+shot item
+ui item-ui
+state item
+action back
+wait 1
+action journal
+until window 10
+wait 1
+shot journal
+ui journal-ui
+state journal
+tap 943 192
+wait 1
+shot note
+ui note-ui
+state note
+tap 640 402
+wait 1
+cam rig 0 1.6 0 0 18 85
+wait 1
+shot typing
+ui typing-ui
+text Sewers: key behind the ügly statue
+wait 1
+shot typed
+ui typed-ui
+state typed
+# the game ignores Back here, so that no text is lost
+tap 765 456
+wait 1
+action back
+wait 1
+cam rig 0 1.6 0 0 4 80
+action back
+wait 1
+action quickslot_1
+until targeting 10
+wait 1
+shot aiming
+state aiming
+action back

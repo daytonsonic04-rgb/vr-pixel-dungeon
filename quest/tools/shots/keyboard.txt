@@ -1,0 +1,16 @@
+# FAILS IF: B at the keyboard closes the window with it. LOOK: "kept" does not show the text abc in its field
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+debug asktext
+until window
+wait 1
+shot keys
+click right secondary
+wait 0.5
+until window
+ui kept
+state kept
+shot kept

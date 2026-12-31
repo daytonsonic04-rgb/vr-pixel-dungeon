@@ -1,0 +1,48 @@
+# FAILS IF: no boss bar while Goo is awake, no banner or key after his death, over the budget
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+wait 1
+debug god on
+debug goto 5
+until depth 5 60
+until ingame 60
+until settled 60
+debug map
+wait 2
+go on cell 11 22
+wait 1.5
+aim right cell 15 22
+cam first 90 5
+shot arrive
+state arrive
+go char Goo
+wait 0.5
+expect char Goo
+expect panel BossBar
+aim right char Goo
+cam char Goo 5
+shot goo
+state goo
+click right trigger
+wait 1.2
+until ready
+shot goo-fight
+stats goo
+expect draws 150
+expect tris 400000
+click left stick
+wait 1.5
+cam rig 0 1.6 0 0 35 90
+shot goo-diorama
+click left stick
+wait 1.5
+debug kill
+wait 1.2
+cam first 0 0
+shot goo-dead
+expect gone Goo
+expect panel no BossBar
+state goo-dead

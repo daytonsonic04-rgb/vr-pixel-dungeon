@@ -1,0 +1,143 @@
+# The way of a new player: from the first screen into the dungeon and down a floor, through the game's own buttons.
+# In a first game the original hides the status, toolbar and inventory, and the doors out of the first room, until the book that lies
+# there is picked up, opened with the journal button and closed again (GameScene.endIntro). So this tour does that too.
+# The run is not seeded, so every one gets another floor. Debug commands only kill the floor's own creatures (which makes the hero
+# level 2), bring one rat and show where the stairs are; the hero is not made invulnerable.
+# NOT A DEFECT: "there is no heap tome of dungeon mastery" and all that follows from it. On some floors (2 of 13 seen) high grass hides
+# the book from the entrance, as in the original, and a script cannot search for it: look at 4-floor.png and run it again.
+# FAILS IF: a button does not lead to its scene; the hero is no Warrior; the HUD is there before the book was read or missing after;
+# the book does not open; a click does not bring the hero to the book or the entrance, a step not to the next cell, the stairs not
+# to floor 2 in the sewers; the entrance does not answer with a message; the inventory item does not open its window or that does not
+# close; the rat survives ten blows; a picture is (nearly) black; the host dies or anything logs an error.
+# LOOK AT THE PICTURES, they are wrong if: a menu is not one large readable panel in the hall; the dungeon is empty, dark
+# or has holes; the rat is not in front of the player; a window (book, item) is not alone in the middle; HUD parts are cut.
+until ui 60
+until scene WelcomeScene 20
+wait 2
+cam rig 0 1.6 0 0 2 80
+wait 0.5
+shot 1-welcome
+expect lit 15
+tap 640 570
+until scene HeroSelectScene 20
+wait 1.5
+tap 110 260
+wait 1.5
+shot 2-warrior
+expect lit 15
+ui 2-warrior-ui
+tap 215 740
+until scene InterlevelScene 20
+wait 5
+shot 3-story
+expect lit 10
+tap 640 558
+until ingame 60
+until ready 60
+until settled 60
+wait 3
+expect depth 1
+expect region Sewers
+expect char Hero
+expect weapon worn shortsword
+cam rig 0 1.6 0 0 15 85
+wait 0.5
+shot 4-floor
+ui 4-floor-ui
+state 4-floor
+expect lit 15
+# the book, without which there is no HUD and no way out of the room
+expect panel no Toolbar
+expect panel no InventoryPane
+go on heap tome of dungeon mastery
+expect log tome of dungeon mastery
+tap 1213 41
+until window 10
+expect window WndStory
+wait 0.5
+shot 4b-book
+expect lit 15
+action back
+until nowindow 10
+wait 3
+until ready
+expect panel Status
+expect panel Toolbar
+expect panel InventoryPane
+ui 4c-hud-ui
+# the entrance only answers with a message; all cells around it are free on every first floor, so the step has room
+go on tile 7
+until window 10
+expect window WndMessage
+action back
+until nowindow 10
+wait 0.5
+until ready
+mark
+step 0 1
+wait 1
+until ready
+expect moved 0 1
+# the food ration, the second thing in a new Warrior's bag
+tap 811 677
+until window 10
+expect window WndUseItem
+wait 0.6
+shot 4d-item
+ui 4d-item-ui
+expect lit 15
+action back
+wait 1
+expect window none
+# the rat: the first blow is a step against it, the others the attack button, which does nothing once it is dead
+debug kill
+wait 1.5
+debug spawn Rat @+1,+0
+wait 0.8
+expect char Rat 8
+cam char Rat 20
+wait 0.5
+shot 4e-rat
+expect lit 15
+step 1 0
+wait 0.8
+action tag_attack
+wait 0.8
+action tag_attack
+wait 0.8
+action tag_attack
+wait 0.8
+action tag_attack
+wait 0.8
+action tag_attack
+wait 0.8
+action tag_attack
+wait 0.8
+action tag_attack
+wait 0.8
+action tag_attack
+wait 0.8
+action tag_attack
+wait 1.5
+until ready
+expect gone Rat
+state 4f-dead
+# down
+debug map
+wait 0.6
+debug kill
+go on tile 8
+until depth 2 40
+until ingame 40
+until settled 40
+until shown 20
+wait 1.5
+expect depth 2
+expect region Sewers
+expect char Hero
+cam first 0 5
+wait 0.5
+shot 5-floor2
+ui 5-floor2-ui
+state 5-floor2
+expect lit 15

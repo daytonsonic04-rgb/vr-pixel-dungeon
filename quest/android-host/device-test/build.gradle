@@ -1,0 +1,32 @@
+//An app of its own that uses the exported aar like Unity does, minified, to try the host on a headset. See run.sh.
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies { classpath 'com.android.tools.build:gradle:9.4.1' }
+}
+apply plugin: 'com.android.application'
+def aar = file('../../unity/Assets/Plugins/Android/spdvr/spdvr.aar')
+//a key for nothing but this test
+def key = file("$buildDir/test.keystore")
+if (!key.exists()) {
+    key.parentFile.mkdirs()
+    def p = new ProcessBuilder("${System.getProperty('java.home')}/bin/keytool", '-genkeypair', '-keystore', key.path,
+            '-storepass', 'hosttest', '-alias', 'test', '-keyalg', 'RSA', '-keysize', '2048', '-validity', '3650',
+            '-dname', 'CN=hosttest').inheritIO().start()
+    if (p.waitFor() != 0) throw new GradleException('no test key')
+}
+android {
+    namespace 'com.spdvr.hosttest'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+    enableKotlin = false
+    defaultConfig { applicationId 'com.spdvr.hosttest'; minSdk 32; targetSdk 34; versionCode 1; versionName '1' }
+    signingConfigs { test { storeFile key; storePassword 'hosttest'; keyAlias 'test'; keyPassword 'hosttest' } }
+    buildTypes { release {
+        minifyEnabled true
+        proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        signingConfig signingConfigs.test
+    } }
+    compileOptions { sourceCompatibility 11; targetCompatibility 11 }
+    lint { checkReleaseBuilds = false }
+}
+dependencies { implementation files(aar) }

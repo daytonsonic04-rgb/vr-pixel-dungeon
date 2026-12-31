@@ -1,0 +1,343 @@
+# Effects in the real game; run with quest/tools/unity-shot.sh.
+# FAILS IF: the script fails or errors are logged. The pictures are WRONG IF
+#  bolt-*:   in none of them a trail runs from the hero to the machine at chest height, or it lies on the floor
+#  bolt, spark: a block of light hides the machine
+#  hit:      no number or word is over the machine, or it is mirrored
+#  spark-*:  the hero's own "dodged" or "invulnerable" covers the machine as if it were the machine's;  in none of them lightning joins the machine and the viewer
+#  ray-*:    in none of them a beam from the eye reaches the viewer
+#  prison:   the torch on the wall has no flames or glow, or its flames are inside the wall or out in the air
+#  city, halls: the room cannot be made out, or both have the same light
+# The scenes from "a stone" on, met from the first floors on, are WRONG IF
+#  fly-*:     in none of them the stone is in the air between hero and enemy, or it is in the floor, over the enemy's head or fills the view
+#  number:    no number or word is over the enemy, or it cannot be read
+#  icon-*:    in none of them the scroll's picture can be seen, or it is inside the head, behind the wall, or covers the enemy's place
+#  shield*:   shield: nothing shows that the hero has one, or it hides the room; shield-out: no bubble round the hero's place
+#  frost*:    the frozen creature has no ice about it, the cloud is not over the struck cells, or white blocks hide the creature
+#  web*:      no threads between the floor and chest height in the cells of the web, or they lie flat, or are over the hero's eyes
+#  chain-*:   in none of them links run from the guard to the hero at body height
+#  mark*:     the struck cells are not marked on the floor, the marks are beside their cells or cannot be told from the floor
+#  bomb*:     the lit bomb cannot be told from any other (it glows red); blast: nothing, or the view is only blocks
+#  fire*:     no flames on the burning cells or on the burning creature, flames in the floor or in the air, the creature cannot be seen
+#  gas*:      out: no green cloud where the flask broke; in: nothing shows that one stands in gas, or nothing but green can be seen
+#  *-table:   (diorama) gas or fire cannot be found on the table, or are not over their cells
+# The marked cell is the one the Ripper Demon chose; "invulnerable" and the yellow rays round the hero come from "god on".
+limit 500
+until ui 60
+debug newgame MAGE 12345
+wait 4
+tap 640 558
+until ingame 60
+wait 1
+debug god on
+debug spawn DM100 470
+wait 1.5
+cam first 180 12
+shot start
+slot 0
+until targeting 5
+cell +0 +3
+ticks 8
+shot bolt-1
+ticks 7
+shot bolt-2
+ticks 8
+shot hit
+ticks 12
+shot spark-0
+action wait
+ticks 8
+shot spark-1
+ticks 5
+shot spark-2
+wait 1
+action wait
+ticks 10
+shot spark-3
+state spark
+wait 1
+debug kill all
+wait 1.5
+debug spawn Eye 470
+wait 1
+pass Eye Other 60
+shot charge
+pass Eye Zap
+ticks 6
+shot ray-1
+ticks 6
+shot ray-2
+ticks 6
+shot ray-3
+ticks 6
+shot ray-4
+ticks 6
+shot ray-5
+ticks 6
+shot ray-6
+ticks 6
+shot ray-7
+ticks 6
+shot ray-8
+wait 1
+debug kill all
+debug goto 7
+wait 4
+tap 640 558
+until depth 7 60
+wait 1
+debug map
+debug kill all
+wait 0.5
+cell +4 +5
+wait 10
+state prison
+cam first -70 0
+shot prison
+cam hero -1.2 0.2 0.9 -45 0
+shot prison-side
+debug goto 17
+wait 4
+tap 640 558
+until depth 17 60
+wait 2
+cam first 150 5
+shot city
+debug goto 22
+wait 4
+tap 640 558
+until depth 22 60
+wait 2
+state halls
+cam first 0 5
+shot halls
+mode diorama
+wait 0.5
+cam free
+shot halls-diorama
+mode first
+cam first 180 12
+wait 1
+# ---- a stone, a scroll, a shield, frost, a bomb and a cell about to be struck
+debug newgame WARRIOR 12345
+wait 1
+until ingame 60
+until settled 60
+wait 1
+debug god on
+debug give PotionOfFrost
+debug give PotionOfShielding
+debug give ScrollOfMagicMapping
+debug give Bomb 2
+debug spawn Gnoll 470
+wait 1
+cam first 180 12
+slot 0
+until targeting 5
+cell +0 +3
+ticks 2
+shot fly-1
+ticks 1
+shot fly-2
+ticks 1
+shot fly-3
+ticks 6
+shot number-1
+ticks 8
+shot number-2
+wait 1
+debug kill all
+wait 1
+tap 1081 677
+until window
+wait 0.4
+tap 1121 738
+ticks 6
+shot icon-1
+ticks 6
+shot icon-2
+ticks 12
+shot icon-3
+wait 2
+until ready
+cam first 197 18
+tap 811 677
+until window
+wait 0.4
+tap 1097 748
+until targeting 5
+cell -1 +3
+wait 1
+shot bomb-1
+state bomb
+action wait
+wait 0.5
+shot bomb-2
+action wait
+ticks 8
+shot blast
+wait 1
+action wait
+wait 1
+cam first 180 12
+tap 1027 677
+until window
+wait 0.4
+tap 1121 747
+wait 1.5
+state shield
+shot shield
+cam hero 0 1.8 1.4 0 25
+shot shield-out
+cam first 180 12
+debug spawn Gnoll 470
+wait 1
+tap 973 677
+until window
+wait 0.4
+tap 1000 738
+until targeting 5
+cell +0 +3
+ticks 5
+shot flask-1
+ticks 1
+shot flask-2
+wait 0.8
+shot frost-1
+wait 1
+shot frost-2
+state frost
+debug kill all
+wait 1
+debug spawn RipperDemon 503
+wait 1
+cam first 180 20
+slot 0
+until targeting 5
+cell +0 +4
+wait 1
+shot mark-1
+state mark
+cam first 180 60
+shot mark-down
+cam hero 0 -2.5 1.4 180 30
+shot mark-out
+cam first 180 20
+action wait
+wait 1
+shot mark-2
+# ---- a spinner's web
+debug newgame WARRIOR 12345
+wait 1
+until ingame 60
+until settled 60
+wait 1
+debug god on
+debug spawn Spinner 470
+wait 1
+cam first 180 15
+slot 0
+until targeting 5
+cell +0 +3
+wait 1.2
+pass Spinner Zap 40
+ticks 10
+shot web-1
+wait 0.8
+shot web-2
+cam hero -2 0 1.2 120 30
+shot web-out
+# ---- a guard's chain
+debug newgame WARRIOR 12345
+wait 1
+until ingame 60
+until settled 60
+wait 1
+debug god on
+debug spawn Guard 470
+wait 1
+cam first 180 12
+slot 0
+until targeting 5
+cell +0 +3
+ticks 16
+shot chain-0
+ticks 1
+shot chain-1
+ticks 1
+shot chain-2
+ticks 1
+shot chain-3
+ticks 1
+shot chain-4
+ticks 1
+shot chain-5
+ticks 60
+shot chain-6
+# ---- liquid flame
+debug newgame WARRIOR 12345
+wait 1
+until ingame 60
+until settled 60
+wait 1
+debug god on
+debug give PotionOfLiquidFlame
+debug spawn Gnoll 466
+wait 1
+cam first 228 12
+tap 919 677
+until window
+wait 0.4
+tap 1000 738
+until targeting 5
+cell 4 14
+wait 1
+shot fire-1
+wait 1
+shot fire-2
+action wait
+wait 0.6
+shot fire-3
+mode diorama
+cam rig 0 1.6 0 0 35 90
+wait 1
+shot fire-table
+mode first
+cam first 180 12
+wait 1
+# ---- toxic gas
+debug newgame WARRIOR 12345
+wait 1
+until ingame 60
+until settled 60
+wait 1
+debug god on
+debug give PotionOfToxicGas
+debug spawn Gnoll 466
+wait 1
+cam first 228 12
+tap 919 677
+until window
+wait 0.4
+tap 1000 738
+until targeting 5
+cell +0 +3
+wait 1.5
+cam first 180 12
+shot gas-out-1
+action wait
+wait 0.7
+shot gas-out-2
+action wait
+wait 0.7
+action wait
+wait 0.7
+action wait
+wait 1.2
+state gas
+shot gas-in-1
+cam first 228 12
+shot gas-in-2
+mode diorama
+cam rig 0 1.6 0 0 35 90
+wait 1
+shot gas-table

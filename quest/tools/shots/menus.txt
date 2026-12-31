@@ -1,0 +1,118 @@
+# A wound and a potion that heals it, then journal and menu from the left wrist.
+# FAILS IF: fourteen attacks of a rat cost the hero fewer than 2 of his 20 hp, the potion's window does not open from the inventory
+# pane, its DRINK button does not start the healing, journal or menu do not open from the wrist, or B does not close them.
+# The exit code cannot tell that hp rose ("expect char" knows only an upper limit). READ: player.hp in healed.json is equal to ht, and
+# in wounded.json it is less than ht.
+# LOOK, wrong is: "potion" not in the middle; "journal" or "menu" not where the head was turned when they opened (left);
+# one of them cut, unreadable or in a wall; "healed" with a bar that is not full
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+wait 1
+debug give PotionOfHealing 2
+wait 1
+debug spawn Rat @+0,-1
+wait 1
+# he has 20 hp; the kills below give him a level and 5 more
+pass Rat Attack 60
+wait 0.8
+pass Rat Attack 60
+wait 0.8
+pass Rat Attack 60
+wait 0.8
+pass Rat Attack 60
+wait 0.8
+pass Rat Attack 60
+wait 0.8
+pass Rat Attack 60
+wait 0.8
+pass Rat Attack 60
+wait 0.8
+pass Rat Attack 60
+wait 0.8
+pass Rat Attack 60
+wait 0.8
+pass Rat Attack 60
+wait 0.8
+pass Rat Attack 60
+wait 0.8
+pass Rat Attack 60
+wait 0.8
+pass Rat Attack 60
+wait 0.8
+pass Rat Attack 60
+wait 0.8
+until ready
+expect char Hero 18
+debug kill
+wait 1
+until ready
+expect gone Rat
+state wounded
+cam rig 0 1.6 0 0 5 80
+ui pane-ui
+aim right ui 919 677
+wait 0.6
+click right trigger
+until window
+wait 0.6
+shot potion
+ui potion-ui
+# DRINK
+aim right ui 1130 738
+wait 0.6
+click right trigger
+until log Your wounds begin to close 10
+until nowindow
+until ready
+action wait
+wait 0.5
+until ready
+action wait
+wait 0.5
+until ready
+action wait
+wait 0.5
+until ready
+action wait
+wait 0.5
+until ready
+action wait
+wait 0.5
+until ready
+action wait
+wait 0.5
+until ready
+state healed
+wait 1
+cam rig 0 1.6 0 0 5 80
+# journal button on the left wrist
+hand left -0.12 1.35 0.38 0 0
+wait 0.5
+cam rig 0 1.6 0 -15 25 60
+aim right ui 1192 38
+wait 0.7
+shot healed
+click right trigger
+until window
+wait 0.8
+cam rig 0 1.6 0 0 5 80
+wait 0.5
+shot journal
+click right secondary
+until nowindow
+wait 0.3
+# menu
+cam rig 0 1.6 0 -15 25 60
+aim right ui 1250 38
+wait 0.5
+click right trigger
+until window
+wait 0.6
+cam rig 0 1.6 0 0 5 80
+wait 0.4
+shot menu
+click right secondary
+until nowindow

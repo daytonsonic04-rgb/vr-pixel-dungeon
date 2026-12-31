@@ -1,0 +1,10 @@
+apply plugin: 'java-library'
+
+[compileJava, compileTestJava]*.options*.encoding = 'UTF-8'
+java.sourceCompatibility = java.targetCompatibility = appJavaCompatibility
+
+//only what also exists on Android may be used in here: no java.awt, no javax, no desktop backend
+dependencies {
+    api project(':core')
+    implementation "com.badlogicgames.gdx:gdx-freetype:$gdxVersion"
+}

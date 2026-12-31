@@ -1,0 +1,40 @@
+# FAILS IF: the zap has no beam, the staff does not hit
+until ui 60
+hands on
+debug newgame MAGE 12345
+until ingame 60
+until settled 60
+wait 1
+debug god on
+debug spawn Rat @+0,-2
+wait 1
+hand left -0.15 1.3 0.35
+aim left ahead -5 5
+cam first 0 10
+wait 0.3
+aim right cell +0 -1
+wait 0.3
+press left grip
+wait 0.4
+cam first -10 20 80
+shot wheel
+aim left wheel 0
+wait 0.3
+shot wheel0
+release left grip
+until targeting
+aim right char Rat
+wait 0.5
+expect aims beam
+cam first 0 10
+shot aiming
+state aiming
+press right trigger
+wait 0.4
+shot held
+release right trigger
+ticks 8
+shot bolt
+wait 1
+shot after
+state after

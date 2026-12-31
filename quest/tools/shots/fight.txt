@@ -1,0 +1,42 @@
+# FAILS IF: the blow does not hurt the rat, the click does not, it does not die, the marks are not Attack
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+wait 1
+debug god on
+cam first 0 20
+debug spawn Rat @+0,-1
+wait 1
+aim right char Rat
+wait 0.6
+expect char Rat 8
+expect mark Attack
+shot rat
+swing right char Rat
+wait 0.1
+shot swung
+wait 1
+until ready
+state swung
+swing right char Rat
+wait 1
+swing right char Rat
+wait 1
+state swung3
+click right trigger
+wait 0.2
+shot clicked
+wait 1
+click right trigger
+wait 1
+click right trigger
+wait 1
+click right trigger
+wait 1
+click right trigger
+wait 1
+expect gone Rat
+shot dead
+state dead

@@ -1,0 +1,58 @@
+# Input reaches the game and its results come back.
+# FAILS IF: a step or a walk ends on another cell than asked, the hero window does not open or close, a spawned rat is
+# not reported or loses no health to four blows, floor 11 is not the caves, a picture is (nearly) black, the host
+# refuses a command or dies, or anything logs an error.
+# LOOK AT THE PICTURES, they are wrong if: the window's text is mirrored, upside down or blurred; the rat is not left of
+# the hero; the hero floats or sinks; the caves show sewer tiles.
+debug newgame WARRIOR 12345
+until ingame 60
+until ready
+wait 1
+mark
+step 0 1
+wait 0.6
+until ready
+expect moved 0 1
+mark
+cell +1 +1
+wait 1.5
+until ready
+expect moved 1 1
+expect window none
+cam first 0 15
+action hero_info
+until window
+wait 0.3
+expect window WndHero
+shot 3-window
+expect lit 20
+action back
+wait 1
+expect window none
+debug god on
+debug spawn Rat @-1,+0
+wait 0.5
+expect char Rat
+cam hero 0 3 3 0 40
+shot 5-rat
+expect lit 20
+step -1 0
+wait 0.5
+step -1 0
+wait 0.5
+step -1 0
+wait 0.5
+step -1 0
+wait 0.5
+state 5-rat
+expect char Rat 7
+debug goto 11
+until depth 11 60
+until ingame 30
+until ready
+wait 1
+expect region Caves
+cam hero 0 4 5 0 45
+shot 6-caves
+expect lit 10
+state 6-caves

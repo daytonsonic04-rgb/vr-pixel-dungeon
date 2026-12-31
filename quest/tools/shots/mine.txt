@@ -1,0 +1,43 @@
+# FAILS IF: a blow with the pickaxe does not dig the rock beside the hero
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+wait 1
+debug god on
+debug goto 13 1
+until depth 13 60
+until ingame 60
+until settled 60
+debug give Pickaxe
+debug map
+wait 1
+debug kill
+wait 1
+go on cell 48 27
+cam rig 0 1.6 0 0 5 80
+aim right ui 757 677
+wait 0.6
+click right trigger
+until window
+wait 0.6
+aim right ui 998 749
+wait 0.5
+click right trigger
+until nowindow
+until ready
+wait 0.5
+expect weapon pickaxe
+expect tile 49 27 4
+hand right 0.22 1.15 0.35 0 20
+cam first 90 5
+aim right cell 49 27 0.5
+wait 0.6
+shot rock
+expect mark Mine
+swing right cell 49 27
+wait 1.5
+until ready
+shot dug
+expect tile 49 27 20

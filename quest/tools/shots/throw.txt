@@ -1,0 +1,35 @@
+# FAILS IF: the throw misses its cell, no arc
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+wait 1
+debug spawn Rat @+0,-2
+debug god on
+wait 1
+hand left -0.15 1.3 0.35
+cam first 0 10
+aim left ahead -5 5
+wait 0.3
+aim right cell +2 -2
+press left grip
+wait 0.3
+aim left wheel 0
+wait 0.3
+release left grip
+until targeting
+wait 0.4
+expect aims arc
+shot arc
+aim right char Rat
+wait 0.5
+shot arc-rat
+click right trigger
+ticks 6
+shot flying
+wait 1.5
+expect targeting off
+state thrown
+shot thrown
+# the potion on oneself: the wrist's button
