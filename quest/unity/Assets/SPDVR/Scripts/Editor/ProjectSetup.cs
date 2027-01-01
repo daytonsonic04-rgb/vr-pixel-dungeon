@@ -30,7 +30,7 @@ namespace SPDVR.Editor {
 public static class ProjectSetup {
 	const string Settings = "Assets/SPDVR/Settings";
 	const string BootScene = "Assets/SPDVR/Scenes/Boot.unity";
-	public const string PackageId = "com.spdvr.shatteredquest";
+	public const string PackageId = "com.spdvr.vrpixeldungeon";
 	const string GameVersion = "4.0.4";
 	const int VersionCode = 1;
 

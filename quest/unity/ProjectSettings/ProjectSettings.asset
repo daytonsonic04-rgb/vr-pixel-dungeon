@@ -170,8 +170,8 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: com.spdvr.shatteredquest
-    Standalone: com.spdvr.shatteredquest
+    Android: com.spdvr.vrpixeldungeon
+    Standalone: com.spdvr.vrpixeldungeon
   buildNumber:
     Standalone: 0
     VisionOS: 0

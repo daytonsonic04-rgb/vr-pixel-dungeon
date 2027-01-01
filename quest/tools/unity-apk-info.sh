@@ -10,7 +10,7 @@ files="$(unzip -Z1 "$apk")"
 bad=0
 need() { if grep -qE -- "$2" <<<"$3"; then echo "ok       $1"; else echo "MISSING  $1"; bad=1; fi; }
 echo "$apk: $(du -h "$apk" | cut -f1)"
-need "package com.spdvr.shatteredquest"   "package: name='com.spdvr.shatteredquest'" "$badging"
+need "package com.spdvr.vrpixeldungeon"   "package: name='com.spdvr.vrpixeldungeon'" "$badging"
 need "minSdk 32"                          "[sS]dkVersion:'32'" "$badging"
 need "targetSdk 34 or higher"             "targetSdkVersion:'(3[4-9]|[4-9][0-9])'" "$badging"
 need "VR intent category"                 "com.oculus.intent.category.VR" "$manifest"

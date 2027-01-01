@@ -11,6 +11,7 @@ HOW TO INSTALL
 
 UPDATING
 Install the new file over the old one. Do not uninstall first: that deletes your saved games.
+Coming from 1.0 or 1.1: those count as a different app. This one installs next to them and starts without your saved games.
 
 CREDITS
 Shattered Pixel Dungeon by Evan Debenham, based on Pixel Dungeon by Watabou (Oleg Dolya).
