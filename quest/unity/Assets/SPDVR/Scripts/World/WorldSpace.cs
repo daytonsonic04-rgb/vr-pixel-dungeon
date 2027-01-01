@@ -16,7 +16,8 @@ public sealed class WorldSpace : GameSystem, IWorldSpace {
 
 	public Transform Root { get; private set; }
 	public Signal ModeChanged { get; } = new Signal();
-	public float CellSize => mode == ViewMode.FirstPerson ? FirstPersonCell : DioramaCell;
+	/// As drawn now: the player can zoom the model.
+	public float CellSize => mode == ViewMode.FirstPerson ? FirstPersonCell : Driven ? Root.localScale.x : DioramaCell;
 
 	/// Somebody else places the root (the controls: they follow the hero smoothly and let the model be moved). Two owners
 	/// would show the systems between them another place than the one that is drawn.

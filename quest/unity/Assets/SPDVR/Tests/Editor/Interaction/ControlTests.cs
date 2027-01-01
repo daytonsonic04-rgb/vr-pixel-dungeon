@@ -691,6 +691,10 @@ public class ControlTests {
 				case "rest": Tap(s, Press, time); Assert.AreEqual("rest", Names(), name); break;
 				case "step": Tap(s, Press, time); StringAssert.StartsWith("step", Names(), name); break;
 				case "turn": { float yaw = s.C.Rig.Pose.RigYaw; Tap(s, Press, time); Assert.AreNotEqual(yaw, s.C.Rig.Pose.RigYaw, name); Assert.IsEmpty(s.Game.Calls); break; }
+				case "zoom": {
+					s.C.Rig.ToggleMode(s.P.F.Time, s.P.F.HeadPosition, s.P.F.HeadRotation, s.Settings); s.Run(1);
+					float size = s.C.Rig.Pose.RootScale; Tap(s, Press, time); Assert.Greater(s.C.Rig.Pose.RootScale, size, name); Assert.IsEmpty(s.Game.Calls); break;
+				}
 				case "view": Tap(s, Press, time); s.Run(0.5f); Assert.AreEqual(ViewMode.Diorama, s.C.Rig.Mode, name); break;
 				case "wheel": Press(true); s.Run(time); Assert.IsTrue(s.C.Wheel.Open, name); break;
 				case "assign":
@@ -715,7 +719,7 @@ public class ControlTests {
 		foreach (string side in new[] { "Left", "Right" }) foreach (string k in new[] { " trigger", " stick", " stick pressed" }) Assert.IsTrue(used.Contains(side + k), side + k);
 	}
 
-	// FAILS IF: in three minutes of random button mashing, stick pushing, arm waving and windows opening by themselves,
+	// FAILS IF: in four minutes of random button mashing, stick pushing, arm waving and windows opening by themselves,
 	// even one action is sent while a window is open, the hero is busy or the last action is unanswered (clicks with a
 	// trigger or the wheel aside, which only a window holds back); or two actions in one frame; or more actions than there were
 	// gestures (presses, releases, blows; held-stick steps aside), or more clicks than changes of triggers and grips.
@@ -742,7 +746,7 @@ public class ControlTests {
 		};
 		Vector3 rest = s.P.RightHand, from = rest, to = rest; float moveT = 1, moveTime = 1;
 		bool Flip(bool held) { bool now = r.NextDouble() < (held ? 0.08 : 0.008) ? !held : held; if (now != held) gestures++; return now; }
-		for (int i = 0; i < 72 * 180; i++) {
+		for (int i = 0; i < 72 * 240; i++) {
 			var f = s.P.F;
 			float rightWas = f.Right.Trigger, leftWas = f.Left.Trigger, gripsWere = f.Left.Grip + 2 * f.Right.Grip;
 			f.Right.Trigger = Flip(f.Right.Trigger > 0) ? 1 : 0; f.Left.Trigger = Flip(f.Left.Trigger > 0) ? 1 : 0;

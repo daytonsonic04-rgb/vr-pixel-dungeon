@@ -346,7 +346,7 @@ public class InteractionSceneTests {
 		Assert.AreEqual(ViewMode.Diorama, space.Mode);
 		Aim(5, 5); Run(40); Aim(5, 5); Run(10);
 		Shoot("diorama");
-		Assert.AreEqual(0.12f, space.Root.localScale.x, 0.001f);
+		Assert.AreEqual(1f / N, space.Root.localScale.x, 0.001f, "all of the room, a metre wide");
 		Vector3 hero = rig.Camera.transform.parent.InverseTransformPoint(space.Root.TransformPoint(new Vector3(4.5f, 0, -5.5f)));
 		Assert.That(hero.z, Is.InRange(0.3f, 0.8f)); Assert.That(hero.y, Is.InRange(0.7f, 1.35f));
 		Assert.AreEqual(5 * N + 5, system.Controls.View.Cell);

@@ -18,7 +18,7 @@ public static class ControlsText {
 	public static List<Row> Rows(bool leftHanded) {
 		string weapon = leftHanded ? "Left" : "Right", off = leftHanded ? "Right" : "Left";
 		string low = leftHanded ? "X" : "A", high = leftHanded ? "Y" : "B", offLow = leftHanded ? "A" : "X", offHigh = leftHanded ? "B" : "Y";
-		var rows = new List<Row>(19);
+		var rows = new List<Row>(20);
 		void Add(string id, string button, string does) => rows.Add(new Row { Id = id, Button = button, Does = does });
 		Add("click", weapon + " trigger", "Walk there, attack, open, take");
 		Add("swing", "Swing the weapon", "Attack who stands before you");
@@ -28,6 +28,7 @@ public static class ControlsText {
 		Add("search", low + " held", "Search around you");
 		Add("examine", weapon + " stick pressed", "Examine: then point at something");
 		Add("turn", weapon + " stick", "Turn");
+		Add("zoom", weapon + " stick", "On the tabletop: up and down zoom");
 		Add("step", off + " stick", "Take steps");
 		Add("view", off + " stick pressed", "Dungeon or tabletop view");
 		Add("inventory", offLow, "Inventory");

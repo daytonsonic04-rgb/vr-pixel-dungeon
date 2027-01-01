@@ -28,8 +28,9 @@ Walls are 1.5 cells high.
 ## View modes (same WorldRoot)
 1. FIRST PERSON (default): 1 cell = 2 m. The rig stands in the hero's cell and follows the hero's tweened position.
    Hero body hidden; hands show the equipped weapon and off-hand.
-2. DIORAMA: 1 cell = 0.12 m, table height, recentred on the hero, drag with grip and two-hand scale. Hero visible,
-   walls cut low. Toggled with the left thumbstick click. For bosses, planning and comfort.
+2. DIORAMA: 0.55 m below the eyes (not measured from the floor). Opens so that all that is known of the floor is in view,
+   a cell being 0.12 m at most; zoom from 0.015 to 0.4 m per cell. Centred on the known floor, on the hero where that is
+   too large. Drag with grip and two-hand scale. Hero visible, walls cut low. Toggled with the left thumbstick click. For bosses, planning and comfort.
 
 ## Input (Touch Plus). Turn-based, so everything maps onto original actions
 - Right ray + trigger: on world = handleCell (move, attack, interact, pick up, throw or zap target, as the game decides).

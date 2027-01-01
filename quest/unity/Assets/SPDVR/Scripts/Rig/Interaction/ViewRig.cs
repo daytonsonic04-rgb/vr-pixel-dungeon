@@ -27,7 +27,15 @@ public struct ViewPose {
 public sealed class ViewRig {
 	public const float FirstPersonScale = 2f;      // metres per cell
 	public const float DioramaScale = 0.12f;
-	public const float MinDioramaScale = 0.05f, MaxDioramaScale = 0.4f;
+	/// The smallest shows the largest floors whole, less than a metre wide.
+	public const float MinDioramaScale = 0.015f, MaxDioramaScale = 0.4f;
+	/// How far from its middle the model is easy to see, metres. It opens so that all that is known of the floor lies
+	/// within, if that leaves cells of at least the second size. Never larger than DioramaScale.
+	const float Reach = 0.5f, OpenMinScale = 0.02f;
+	/// How far the model lies below the eyes. Measured from the head, not from the floor: a floor that the headset has
+	/// wrong would bring the model up to the face.
+	public const float TableBelowEyes = 0.55f;
+	const float TableLowest = 1.4f, TableHighest = 0.15f; // where a hand may drag it, below the eyes
 	/// Distance the head keeps from walls, cells. The near clip plane must be closer than this.
 	public const float HeadMargin = 0.15f;
 	/// How far the head may lean from the hero, cells. Below 0.707, so it can never pass a corner diagonally.
@@ -75,6 +83,12 @@ public sealed class ViewRig {
 	Vector3 focus;         // world-root space: the point shown at the anchor
 	Vector3 focusTarget;
 	float tableYaw, tableScale = DioramaScale;
+	bool ownScale;         // the player has zoomed: kept until Recentre
+	bool dragged;          // the player has moved the model by hand: it only follows the hero's steps then
+	Vector3 knownMin, knownMax; // what is known of the floor, world-root space
+	uint knownTick;
+	InteractionWorld map;  // as of the last frame
+	float eyes = StandingEyes; // height of the head in tracking space
 	bool grabbing, twoHanded;
 	Vector3 grabA, grabB;
 
@@ -85,12 +99,15 @@ public sealed class ViewRig {
 	/// Advances one frame. heroAt: the hero's smoothly moving position in world-root space.
 	public void Update(InteractionWorld w, InteractionSettings s, Vector3 head, Quaternion headRotation, float now, float dt) {
 		Vector3 hero = Geo.Flat(w.HeroPosition);
+		map = w; eyes = head.y;
 		if (!placed || level != w.LevelSerial) {
 			bool first = !placed;
 			placed = true; level = w.LevelSerial;
 			follow = focus = focusTarget = lastHero = hero;
 			lean = -Geo.Flat(Geo.RotateYaw(head, yaw));
+			dragged = false;
 			if (first) SetHeight(s, head);
+			if (Mode == ViewMode.Diorama) { lastHero = hero; MeasureKnown(); focus = focusTarget = Middle(); }
 			black = BlackReason.None; Fade = 1; // a new level fades in
 			floor = w.HeroPosition.y;
 		}
@@ -123,7 +140,8 @@ public sealed class ViewRig {
 			SetHeadOffset(head, off);
 		} else {
 			Vector3 step = hero - lastHero;
-			focusTarget += step;
+			if (w.Tick != knownTick) MeasureKnown();
+			if (dragged) focusTarget += step; else { lastHero = hero; focusTarget = Middle(); }
 			focus = Vector3.Lerp(focus, focusTarget, 1 - Mathf.Exp(-dt / 0.12f));
 		}
 		lastHero = hero;
@@ -253,12 +271,12 @@ public sealed class ViewRig {
 	}
 
 	/// First person: the hero's cell comes under the player and eye height is measured again.
-	/// Diorama: the model comes back in front of the player, centred on the hero, at its normal size.
+	/// Diorama: the model comes back in front of the player, and shows all that is known of the floor.
 	public void Recentre(Vector3 head, Quaternion headRotation, InteractionSettings s) {
 		TrackHead(head, headRotation);
 		SetHeight(s, head);
 		if (Mode == ViewMode.FirstPerson) SetHeadOffset(head, Vector3.zero);
-		else { tableScale = DioramaScale; PlaceTable(); }
+		else { ownScale = false; PlaceTable(); }
 		Fade = Mathf.Max(Fade, 0.8f);
 		Compose();
 	}
@@ -266,9 +284,35 @@ public sealed class ViewRig {
 	void PlaceTable() {
 		Vector3 ahead = Geo.RotateYaw(new Vector3(0, 0, 1), pendingHeading);
 		anchor = Geo.Flat(pendingHead) + ahead * 0.55f;
-		anchor.y = Mathf.Clamp(pendingHead.y - 0.55f, 0.45f, 1.15f);
-		focus = focusTarget = lastHero;
+		anchor.y = pendingHead.y - TableBelowEyes;
+		dragged = false;
+		MeasureKnown();
+		Vector3 size = knownMax - knownMin;
+		if (!ownScale) tableScale = Mathf.Clamp(2 * Reach / Mathf.Max(size.x, size.z), OpenMinScale, DioramaScale);
+		focus = focusTarget = Middle();
 	}
+
+	void MeasureKnown() {
+		int hx = Mathf.FloorToInt(lastHero.x), hy = Mathf.FloorToInt(-lastHero.z);
+		int left = hx, right = hx, top = hy, bottom = hy;
+		if (map != null && map.Width > 0) {
+			knownTick = map.Tick;
+			for (int i = 0; i < map.Flags.Length; i++) {
+				if (!map.Known(i)) continue;
+				int x = i % map.Width, y = i / map.Width;
+				left = Mathf.Min(left, x); right = Mathf.Max(right, x); top = Mathf.Min(top, y); bottom = Mathf.Max(bottom, y);
+			}
+		}
+		knownMin = new Vector3(left, 0, -bottom - 1); knownMax = new Vector3(right + 1, 0, -top);
+	}
+
+	/// What the model is centred on: the middle of the known floor as long as all of it is within reach at this size,
+	/// otherwise the hero, but no further out than needed to fill the view.
+	Vector3 Middle() {
+		float r = Reach / tableScale;
+		return new Vector3(Along(lastHero.x, knownMin.x, knownMax.x, r), 0, Along(lastHero.z, knownMin.z, knownMax.z, r));
+	}
+	static float Along(float hero, float min, float max, float r) => max - min <= 2 * r ? (min + max) * 0.5f : Mathf.Clamp(hero, min + r, max - r);
 
 	bool seated; // as last measured
 	void SetHeight(InteractionSettings s, Vector3 head) {
@@ -281,6 +325,7 @@ public sealed class ViewRig {
 	public void Zoom(float factor) {
 		if (Mode != ViewMode.Diorama) return;
 		tableScale = Mathf.Clamp(tableScale * factor, MinDioramaScale, MaxDioramaScale);
+		ownScale = true;
 		Compose();
 	}
 
@@ -295,14 +340,16 @@ public sealed class ViewRig {
 			Vector3 v0 = grabB - grabA, v1 = b - a;
 			if (v0.magnitude > 0.05f && v1.magnitude > 0.05f) {
 				tableScale = Mathf.Clamp(tableScale * v1.magnitude / v0.magnitude, MinDioramaScale, MaxDioramaScale);
+				ownScale = true;
 				if (Geo.Flat(v0).magnitude > 0.05f && Geo.Flat(v1).magnitude > 0.05f)
 					tableYaw = Wrap(tableYaw + Geo.AngleTo(Geo.Heading(v0), Geo.Heading(v1)));
 			}
 		}
-		anchor.y = Mathf.Clamp(anchor.y + to.y - from.y, 0.2f, 1.6f);
+		// no jump when the head has moved since and the model is already beyond the limits
+		anchor.y = Mathf.Clamp(anchor.y + to.y - from.y, Mathf.Min(anchor.y, eyes - TableLowest), Mathf.Max(anchor.y, eyes - TableHighest));
 		Vector3 shift = held - ToLevel(to);
 		shift.y = 0;
-		focus += shift; focusTarget = focus;
+		focus += shift; focusTarget = focus; dragged = true;
 		grabA = a; grabB = b;
 		Compose();
 	}

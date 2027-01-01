@@ -211,6 +211,80 @@ public class ViewRigTests {
 		Assert.GreaterOrEqual(v.Pose.RootScale, ViewRig.MinDioramaScale);
 	}
 
+	// FAILS IF: with the headset's floor anywhere from 1.6 m too high to 0.8 m too low the model does not open 0.55 m below
+	// the eyes and within reach, also after Recentre and wherever in the room the player stands; or a hand can drag it up
+	// to the eyes.
+	[Test] public void TheTableIsPlacedFromTheEyes([Values(0f, 0.3f, 0.8f, 1.15f, 1.6f, 2.4f)] float eyes) {
+		var w = Maps.Make("#####", "#...#", "#.@.#", "#...#", "#####");
+		var v = new ViewRig(); var s = new InteractionSettings();
+		Vector3 head = new Vector3(1.2f, eyes, -0.9f);
+		float time = 1;
+		void Run(int n) { for (int i = 0; i < n; i++) v.Update(w, s, head, Level, time += Dt, Dt); }
+		void Check(string when) {
+			Vector3 hero = v.Pose.RootToWorld(w.HeroPosition) - v.Pose.TrackingToWorld(head);
+			Assert.AreEqual(-0.55f, hero.y, 0.01f, when); Assert.That(Geo.Flat(hero).magnitude, Is.InRange(0.4f, 0.7f), when);
+		}
+		Run(40); v.ToggleMode(time, head, Level, s); Run(40); Check("opened");
+		head += new Vector3(-0.7f, 0.1f, 0.5f); Run(1); v.Recentre(head, Level, s); Run(40); Check("recentred");
+		Vector3 a = head + new Vector3(0.1f, -0.5f, 0.4f);
+		v.Grab(a, false, a);
+		for (int i = 0; i < 100; i++) { a.y += 0.02f; v.Grab(a, false, a); Run(1); }
+		Assert.Less(v.Pose.RootToWorld(w.HeroPosition).y, head.y - 0.1f, "dragged into the face");
+	}
+
+	// FAILS IF: a floor of 60 x 60 cells cannot be zoomed out to a metre; a known floor opens as large as a first room, or a
+	// first room smaller than before (0.12); the player's own zoom is lost by leaving the tabletop or by the next floor, or
+	// Recentre does not undo it.
+	[Test] public void TheWholeFloorCanBeSeen() {
+		var rows = new string[60];
+		for (int y = 0; y < 60; y++) rows[y] = y == 0 || y == 59 ? new string('#', 60) : "#" + new string('.', 58) + "#";
+		rows[30] = "#" + new string('.', 29) + "@" + new string('.', 28) + "#";
+		var big = Maps.Make(rows); var small = Maps.Make("#####", "#...#", "#.@.#", "#...#", "#####");
+		var s = new InteractionSettings();
+		Vector3 head = new Vector3(0, 1.6f, 0);
+		float time = 1;
+		void Run(ViewRig r, InteractionWorld w, int n) { for (int i = 0; i < n; i++) r.Update(w, s, head, Level, time += Dt, Dt); }
+		var v = new ViewRig(); Run(v, small, 40); v.ToggleMode(time, head, Level, s); Run(v, small, 40);
+		Assert.AreEqual(0.12f, v.Pose.RootScale, 1e-4f, "a first room");
+		v = new ViewRig(); Run(v, big, 40); v.ToggleMode(time, head, Level, s); Run(v, big, 40);
+		float open = v.Pose.RootScale;
+		Assert.LessOrEqual(open, 0.04f, "a known floor");
+		for (int i = 0; i < 200; i++) v.Zoom(0.9f);
+		Assert.LessOrEqual(v.Pose.RootScale * 60, 1f);
+		v.Zoom(1.3f); float own = v.Pose.RootScale;
+		v.ToggleMode(time, head, Level, s); Run(v, big, 60); v.ToggleMode(time, head, Level, s); Run(v, big, 60);
+		Assert.AreEqual(own, v.Pose.RootScale, 1e-5f, "after leaving");
+		big.LevelSerial++; Run(v, big, 60);
+		Assert.AreEqual(own, v.Pose.RootScale, 1e-5f, "on the next floor");
+		v.Recentre(head, Level, s); Run(v, big, 1);
+		Assert.AreEqual(open, v.Pose.RootScale, 1e-5f, "recentred");
+	}
+
+	// FAILS IF: with the hero in a corner of a known floor any part of it opens further than 0.75 m (its corners) from the
+	// middle of the model; the hero is further away than that after zooming in or walking to the other end; or a model
+	// dragged aside by hand springs back when the hero steps.
+	[Test] public void TheModelIsCentred() {
+		var rows = new string[50];
+		for (int y = 0; y < 50; y++) rows[y] = y == 0 || y == 49 ? new string('#', 50) : "#" + new string('.', 48) + "#";
+		rows[1] = "#@" + new string('.', 47) + "#";
+		var w = Maps.Make(rows); var v = new ViewRig(); var s = new InteractionSettings();
+		Vector3 head = new Vector3(0.4f, 1.6f, 0.1f), middle = Geo.Flat(head) + new Vector3(0, 0, 0.55f);
+		float time = 1;
+		void Run(int n) { for (int i = 0; i < n; i++) v.Update(w, s, head, Level, time += Dt, Dt); }
+		float Off(Vector3 level) => Geo.Flat(v.Pose.RootToWorld(level) - middle).magnitude;
+		Run(40); v.ToggleMode(time, head, Level, s); Run(60);
+		foreach (var corner in new[] { new Vector3(0, 0, 0), new Vector3(50, 0, 0), new Vector3(0, 0, -50), new Vector3(50, 0, -50) }) Assert.Less(Off(corner), 0.75f, "opened " + corner);
+		for (int i = 0; i < 40; i++) { v.Zoom(1.1f); Run(3); }
+		Run(60); Assert.Less(Off(w.HeroPosition), 0.75f, "zoomed in");
+		for (int i = 0; i < 470; i++) { w.HeroPosition += new Vector3(0.1f, 0, -0.1f); Run(1); }
+		Run(60); Assert.Less(Off(w.HeroPosition), 0.75f, "at the other end");
+		Vector3 a = new Vector3(0.4f, 1.1f, 0.6f); v.Grab(a, false, a);
+		for (int i = 0; i < 30; i++) { a.x -= 0.02f; v.Grab(a, false, a); Run(1); }
+		v.EndGrab(); Run(60);
+		float x = v.Pose.RootToWorld(w.HeroPosition).x; w.HeroPosition += new Vector3(-1, 0, 0); Run(60);
+		Assert.AreEqual(x, v.Pose.RootToWorld(w.HeroPosition).x, 0.01f, "sprang back");
+	}
+
 	// FAILS IF: a player whose eyes are at 1.15 m does not get standing height (1.6 m) when he chooses "Seated" in the
 	// middle of a level, does not get his own height back with "Standing", the eyes jump without darkness, the darkness
 	// stays, or the height follows every nod of a seated head. In the diorama: if the choice darkens the view or is lost.
