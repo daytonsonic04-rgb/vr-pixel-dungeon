@@ -89,8 +89,8 @@ class HintsExport {
 		Hero hero = Dungeon.hero;
 		if (hero == null) return;
 		//A weapon with reach makes the game look for a way in the arrays that its other thread uses as well. That one
-		//waits while the hero is ready, which is also when the game itself asks. In between the last answer holds.
-		if (hero.ready) {
+		//waits for the player then, which is also when the game itself asks. In between the last answer holds.
+		if (SightExport.waits( hero )) {
 			int s = hero.pos * 31 + System.identityHashCode( hero.belongings.attackingWeapon() );
 			Mob[] mobs;
 			synchronized (Dungeon.level.mobs) {

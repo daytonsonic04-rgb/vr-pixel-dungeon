@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace SPDVR.Tests.Net {
 
-/// A byte stream recorded from the real host (SPDVR_RECORD=file unity-shot.sh ...): seed 12345, floor 1, a warrior at
+/// A byte stream recorded from the real host (SPDVR_RECORD=file unity-shot.sh shots/record.txt ..., then gzip): seed 12345, floor 1, a warrior at
 /// the entrance, a rat beside him; the hero window opens and closes. Surface 1280x800.
 public unsafe class ReplayTests {
 	static byte[] Load(string name) {

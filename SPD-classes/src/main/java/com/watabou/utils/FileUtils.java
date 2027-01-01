@@ -197,7 +197,13 @@ public class FileUtils {
 	// bundle writing
 	
 	//only works for base path
+	//VR Pixel Dungeon: may write a bundle in its own way instead
+	public interface BundleWriter { boolean take( String fileName, Bundle bundle ); }
+	public static volatile BundleWriter bundleWriter;
+
 	public static void bundleToFile( String fileName, Bundle bundle ) throws IOException{
+		BundleWriter writer = bundleWriter;
+		if (writer != null && writer.take( fileName, bundle )) return;
 		try {
 			FileHandle file = getFileHandle(fileName);
 

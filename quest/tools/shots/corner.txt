@@ -1,0 +1,38 @@
+# A rot heart, which never dodges, round the corner of a wall, diagonal from the hero: the hand is inside that wall and points straight at it.
+# FAILS IF: the trigger does not strike it.
+# LOOK, wrong is: no red outline at it.
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+until shown 30
+wait 1
+go on cell 8 8
+until ready
+debug god on
+debug spawn RotHeart @9,7
+wait 1
+state c01
+cam first 45 15
+hand left -0.3 1.0 0.3
+hand right 0.45 1.2 0.7
+aim right char RotHeart
+wait 0.5
+shot c01-corner
+mark
+click right trigger
+wait 1.5
+until ready
+click right trigger
+wait 1.5
+until ready
+click right trigger
+wait 1.5
+until ready
+click right trigger
+wait 1.5
+until ready
+expect moved 0 0
+expect char RotHeart 79
+shot c02-struck

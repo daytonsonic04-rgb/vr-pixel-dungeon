@@ -543,19 +543,22 @@ namespace SPDVR.World
             solid.Disc(f, 12, 6.4f, 3.7f, new Tex(slice), One);
         }
 
-        /// <summary>The well that the 2D game shows far below a broken floor: a real one, on the bottom of the chasm.</summary>
+        /// <summary>The well that the 2D game shows far below a broken floor: a real one, on a pillar half way down, where one sees it from the edge.</summary>
         void WeakFloor(int x, int y)
         {
             int from = solid.Count, wet = water.Count;
             Well(x, y, true);
             for (int i = from; i < solid.Count; i++) Sink(ref solid.Vertices[i]);
             for (int i = wet; i < water.Count; i++) Sink(ref water.Vertices[i]);
+            int stone = S(Sheet.FlatWall);
+            solid.Box(Frame.Upright(Centre(x, y, -ChasmDepth), 0), 14, WellDepth * 16, 14, new Tex(stone, 1, 0), new Tex(stone), G(.15f), G(.5f));
         }
 
+        const float WellDepth = ChasmDepth / 2;
         static void Sink(ref TerrainVertex v)
         {
-            v.Position.y -= ChasmDepth - .02f;
-            v.Color = Mul(v.Color, .5f);
+            v.Position.y -= WellDepth;
+            v.Color = Mul(v.Color, .7f);
         }
 
         Relief MakeOverlayWall(int slice, int plain)

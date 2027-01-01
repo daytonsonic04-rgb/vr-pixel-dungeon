@@ -109,6 +109,36 @@ public unsafe class DecoderTests {
 		Assert.IsFalse(state.Hints.Known); Assert.AreEqual(0, state.Hints.Attackable.Count);
 	}
 
+	// FAILS IF: a field or bit of Sight or Ways is read wrongly, a second message leaves entries of the first behind, one cut
+	// short changes anything or stops what follows, or a new level or connection keeps what belonged to the old one.
+	[Test] public void SightAndWays() {
+		var w = new ByteWriter();
+		ByteWriter Rat(byte bits) => w.I32(7).I32(12).U8(bits).I32(3).U16(1).U16(2).U16(16).U16(15).Str("marsupial rat");
+		void Both() {
+			w.Begin(Msg.Sight).U16(2); Rat(1).I32(8).I32(13).U8(4).I32(4).U16(5).U16(6).U16(14).U16(13).Str("chest").End();
+			w.Begin(Msg.Ways).U8(1).I32(20).U8(1).I32(9).U16(32).U16(16).U16(16).U16(16).Str("Exit").End();
+		}
+		Both();
+		Feed(w.TickEnd(1));
+		var s = state.Sights[0]; var c = state.Sights[1]; var d = state.Ways[0];
+		Assert.AreEqual((7, 12, true, false, false, "marsupial rat", "3:1,2 16x15"), (s.Id, s.Cell, s.Sees, s.Noticed, s.Chest, s.Name, s.Frame.ToString()));
+		Assert.AreEqual((8, 13, false, false, true, "chest", "4:5,6 14x13"), (c.Id, c.Cell, c.Sees, c.Noticed, c.Chest, c.Name, c.Frame.ToString()));
+		Assert.AreEqual((20, 1, "Exit", "9:32,16 16x16"), (d.Cell, (int)d.Kind, d.Name, d.Frame.ToString()));
+		Assert.IsFalse(s.Sensed || c.Sensed);
+		w.Begin(Msg.Sight).U16(1); Rat(10).End();
+		Feed(w.TickEnd(2));
+		Assert.AreEqual((1, false, true, true), (state.Sights.Count, state.Sights[0].Sees, state.Sights[0].Noticed, state.Sights[0].Sensed));
+		LogAssert.Expect(LogType.Error, new Regex("."));
+		w.Begin(Msg.Sight).U16(2); Rat(1).End();
+		Feed(w.TickEnd(3));
+		Assert.AreEqual((3, 1, false), ((int)state.Tick, state.Sights.Count, state.Sights[0].Sees));
+		Feed(w.Level(2, 5, 5).TickEnd(4));
+		Assert.AreEqual((0, 0), (state.Sights.Count, state.Ways.Count), "a new level");
+		Both(); Feed(w.TickEnd(5));
+		decoder.ResetState();
+		Assert.AreEqual((0, 0), (state.Sights.Count, state.Ways.Count), "a new connection");
+	}
+
 	[Test] public void MovementIsSmoothedButTeleportsAreNot() {
 		var w = new ByteWriter();
 		w.Begin(Msg.Chars).U16(1).Char(8, 1, "Rat", 1, 7, 40, 24).End();
@@ -152,7 +182,7 @@ public unsafe class DecoderTests {
 		var w = new ByteWriter();
 		w.Begin(Msg.Player).I32(18).I32(20).I32(1).I32(2).I32(5).I32(15).I32(10).I32(123).I32(4).I32(3).I32(6).Bool(true).Bool(false).U8(1).F32(0.25f).I32(2);
 		for (int i = 0; i < 4; i++) w.Bool(i == 0).I32(3).U16(16).U16(0).U16(16).U16(16).Str(i == 0 ? "worn shortsword" : "");
-		w.U8(1).Bool(true).I32(3).U16(0).U16(0).U16(16).U16(16).I32(5).Bool(true).Str("throwing stone");
+		w.U8(1).Bool(true).I32(3).U16(0).U16(0).U16(16).U16(16).I32(5).Bool(true).Str("5").U32(0xFFFF8800).Str("+2").U32(0xFF44FF44).I32(3).U16(8).U16(0).U16(7).U16(7).Str("throwing stone");
 		w.U8(1).U16(7).U32(0xFFFFFFFF).F32(0.5f).Str("Hungry");
 		w.I32(-1).End();
 		w.Begin(Msg.Regions).U8(2).U8(1).I32(1).U16(0).U16(0).U16(128).U16(40).Str("StatusPane")
@@ -180,7 +210,7 @@ public unsafe class DecoderTests {
 		Assert.AreEqual((18, 20, 123, 6, true, 0.25f, -1), (p.Hp, p.Ht, p.Gold, p.Cell, p.Ready, p.Hunger, p.AttackTargetCell));
 		Assert.AreEqual("worn shortsword", p.Weapon.Name);
 		Assert.IsFalse(p.Misc.Has);
-		Assert.AreEqual((5, "throwing stone"), (p.QuickSlots[0].Quantity, p.QuickSlots[0].Name));
+		Assert.AreEqual((5, "5", 0xFFFF8800u, "+2", 0xFF44FF44u, 7, "throwing stone"), (p.QuickSlots[0].Quantity, p.QuickSlots[0].Status, p.QuickSlots[0].StatusColor, p.QuickSlots[0].Level, p.QuickSlots[0].LevelColor, (int)p.QuickSlots[0].Icon.W, p.QuickSlots[0].Name));
 		Assert.AreEqual("Hungry", p.Buffs[0].Name);
 		Assert.AreEqual(1, state.RegionAt(150, 50));
 		Assert.AreEqual("WndBag", state.Regions[1].ClassName);

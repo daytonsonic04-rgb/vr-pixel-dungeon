@@ -1,0 +1,151 @@
+# The ring of direction icons: what the player has seen on this floor, each where its thing is; at the sides, what is out of view.
+# FAILS IF: the stairs under the hero, a chest in sight or the exit on a map has no icon; an unseen thing has one; an icon is not at
+# the side of its thing when the head turns; a click on one does not bring the hero there or leaves the icon of what he took; an
+# enemy that sees him is not marked so, loses its icon when the hero leaves the room, or gets none of its own side; icons show on
+# the tabletop; or, with five crabs and seven other things around, fewer than these and the stairs are out of view at the left after a turn to the right.
+# LOOK, wrong is: icons that overlap each other, the hot bar, the log or the bag; pictures cut, blurred or of something else; the ring
+# of an enemy that sees the hero not orange; no name over the icon that is pointed at; no distance with an m under an icon, also under each
+# small circle at the edge, or the number of things there; a distance over another circle or under an arrow; after the turn
+# of 135 degrees (d12) not five crabs first at the left, then stairs, then items, each with an arrow towards it.
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+until shown 30
+wait 1
+debug god on
+debug chest CHEST @5,10
+hand left -0.15 1.3 0.35
+aim left ahead -5 5
+hand right 0.22 1.15 0.35 0 -40
+cam first 0 20
+wait 2
+until icon entrance here 5
+until icon chest plain left 5
+expect icon exit off
+shot d01-start
+# the head turns, and the arrows with it
+cam first -90 20
+wait 2
+until icon chest plain ahead 5
+shot d02-west
+cam first 180 20
+wait 2
+until icon chest plain right 5
+shot d03-south
+# a map shows the stairs, but not the things that nobody has seen
+debug map
+wait 1
+cam first 0 20
+wait 2
+until icon exit plain right 5
+expect icon gold off
+expect icon stylus off
+shot d04-map
+# a click on the icon is a click on the thing
+cam first -75 20
+wait 2
+aim right icon chest
+wait 0.5
+aim right icon chest
+wait 0.3
+shot d05-pointed
+click right trigger
+until icon chest off 20
+wait 1
+until ready
+expect still 8 11
+until nowindow
+hand right 0.22 1.15 0.35 0 -40
+# an enemy in sight that has noticed him
+debug spawn Rat @5,13
+wait 0.5
+# it sleeps, and wakes by chance: about one turn in three
+action wait
+wait 0.4
+action wait
+wait 0.4
+action wait
+wait 0.4
+action wait
+wait 0.4
+action wait
+wait 0.4
+action wait
+wait 0.4
+action wait
+wait 0.4
+action wait
+wait 0.4
+action wait
+wait 0.4
+action wait
+wait 0.4
+action wait
+wait 0.4
+action wait
+wait 0.4
+cam first 180 20
+wait 2
+until icon rat sees 5
+shot d06-enemy
+debug kill
+wait 1
+# one that stays where it is, and has not noticed him
+debug spawn RotLasher @5,13
+wait 1
+until icon lasher unaware 5
+shot d07-unaware
+# behind a closed door it is remembered, white
+go on cell 8 5
+cam first 0 20
+wait 2
+until icon lasher plain behind 5
+shot d08-remembered
+# and the way back to it
+cam first 180 20
+wait 2
+aim right icon lasher
+wait 0.5
+aim right icon lasher
+wait 0.3
+click right trigger
+until icon lasher unaware 20
+shot d09-back
+mode diorama
+wait 2
+expect icon lasher off
+shot d10-tabletop
+mode first
+wait 2
+# nobody can go on pointing at what is dead
+debug kill
+wait 1
+until icon lasher off 5
+# five crabs before him, things among and around them, and a turn of 135 degrees to the right
+go on cell 6 14
+until ready
+cam first 0 20
+debug drop Gold @5,12 30
+debug drop PotionOfHealing @7,12
+debug drop IronKey @4,11
+debug drop Sword @8,15
+debug spawn Crab @5,10
+debug spawn Crab @6,10
+debug spawn Crab @7,10
+debug spawn Crab @8,10
+debug spawn Crab @6,11
+wait 2
+expect icon crab unaware ahead
+expect icon gold plain ahead
+shot d11-crabs
+cam first 135 20
+wait 1.5
+# the crabs, gold, potion, key and stairs; the tome lies elsewhere each time
+expect clump left 9+
+expect icon sword plain ahead
+shot d12-crabs-behind
+cam first 0 20
+wait 1.5
+expect icon crab unaware ahead

@@ -25,6 +25,8 @@ public interface IActors {
 	int Solids { get; }
 	int Triangles { get; }
 	int Pending { get; }
+	/// Those of them that are on the screen already or may be at any moment.
+	int Awaited { get; }
 	/// The draw calls for the solids when equal ones are joined and none is out of view.
 	int DrawCalls { get; }
 }
@@ -39,21 +41,32 @@ public sealed class ActorScene {
 	public const float BarFull = 2.8f;
 
 	readonly GameTextures textures;
-	readonly QuadBatch shadows, marks;
-	readonly Material shadowMaterial, markMaterial;
+	readonly QuadBatch shadows, marks, bars;
+	struct Bar { public CharState C; public Vector3 At; public float Far; }
+	readonly List<Bar> hurt = new List<Bar>(32);
+	static readonly System.Comparison<Bar> farFirst = (a, b) => b.Far.CompareTo(a.Far);
+	/// Before the interface, after the whole dungeon.
+	const int BarQueue = 3900;
+	readonly Material shadowMaterial, markMaterial, barMaterial;
 	// not in CharState.View, so that a placeholder that uses that field can run beside this one
 	readonly Dictionary<CharState, CharView> chars = new Dictionary<CharState, CharView>();
 	readonly List<HeapView> heaps = new List<HeapView>();
 	readonly List<PlantView> plants = new List<PlantView>();
+	/// Links of a guard's chain of which it is not known yet who threw it.
+	readonly List<VisualState> chains = new List<VisualState>();
+	readonly Fx.FxCatalog catalog = new Fx.FxCatalog();
 	int stamp, counted;
-	bool told;    // the game has told the height of a jump, so it always does
 	bool settled; // the plants of the level were there before; later ones grow
 
 	public ActorScene(GameTextures textures, Transform root) {
 		this.textures = textures;
 		Assets.Parent = root;
 		shadows = new QuadBatch("Contact shadows", root, shadowMaterial = Materials.Create("SPDVR/Actors/Shadows"));
-		marks = new QuadBatch("Health bars and prices", root, markMaterial = Materials.Create("SPDVR/Actors/Marks"));
+		marks = new QuadBatch("Prices", root, markMaterial = Materials.Create("SPDVR/Actors/Marks"));
+		barMaterial = Materials.Create("SPDVR/Actors/Marks");
+		barMaterial.SetFloat("_ZTest", (float)UnityEngine.Rendering.CompareFunction.Always); // neither a lintel nor grass hides them
+		barMaterial.renderQueue = BarQueue;
+		bars = new QuadBatch("Health bars", root, barMaterial);
 	}
 
 	public int Solids { get; private set; }
@@ -65,20 +78,21 @@ public sealed class ActorScene {
 	public void Remove(CharState c) {
 		if (!chars.TryGetValue(c, out var v)) return;
 		chars.Remove(c);
-		Assets.Give(v.Body);
+		Assets.Give(v.Body); Assets.Give(v.Shards);
 	}
 
 	public void NewLevel() { Squares.Clear(); settled = false; }
 
 	public CharView View(CharState c) => c != null && chars.TryGetValue(c, out var v) ? v : null;
+	/// See FxPlacer.Raised.
+	public float Raised(CharState c) { var v = View(c); return v != null && v.Height > 0 ? v.Lift : float.NaN; }
 
 	public void Clear() {
-		foreach (var v in chars.Values) Assets.Give(v.Body);
+		foreach (var v in chars.Values) { Assets.Give(v.Body); Assets.Give(v.Shards); }
 		foreach (var h in heaps) Assets.Give(h.Body);
 		foreach (var p in plants) Assets.Give(p.Body);
-		chars.Clear(); heaps.Clear(); plants.Clear();
+		chars.Clear(); heaps.Clear(); plants.Clear(); chains.Clear(); catalog.Clear();
 		Assets.ForgetSheets();
-		told = false;
 		NewLevel();
 	}
 
@@ -107,14 +121,30 @@ public sealed class ActorScene {
 		for (int k = plants.Count - 1; k >= 0; k--) if (plants[k].Seen != stamp) { Assets.Give(plants[k].Body); plants.RemoveAt(k); }
 	}
 
+	public void AddVisual(VisualState v) { if (catalog.Identify(v, textures.Get(v.Frame.TexId)).Kind == Fx.FxKind.Chain) chains.Add(v); }
+	public void RemoveVisual(VisualState v) { chains.Remove(v); }
+
+	/// The first link stays in the middle of the guard all the time; in the first moment none has its place yet (effects/Chains).
+	void FindThrowers(GameState state) {
+		for (int i = 0; i < chains.Count; i++) {
+			var v = chains[i];
+			float a = (v.Angle - 90) * Mathf.Deg2Rad, dx = Mathf.Cos(a), dy = Mathf.Sin(a); // a link is drawn upright
+			float x = v.X - dx * v.H / 2, y = v.Y - (1 + dy) * v.H / 2; // it turns about its lower end, but was put there by its middle
+			foreach (var c in state.Chars) {
+				if (Mathf.Abs(c.X - x) + Mathf.Abs(c.Y - y) > 3) continue;
+				if (View(c)?.ThrowsChain(c, new Vector2(dx, -dy)) == true) { chains.Clear(); return; }
+			}
+		}
+	}
+
 	/// After every game tick.
 	public void Tick(GameState state) {
-		for (int i = 0; i < state.Chars.Count && !told; i++) told = state.Chars[i].Lift > 0;
 		for (int i = 0; i < state.Chars.Count; i++) {
 			var c = state.Chars[i];
-			if (!chars.TryGetValue(c, out var v)) chars.Add(c, v = new CharView(Assets.Take("Char")));
-			v.Tick(c, Assets.Sheet(textures.Get(c.Frame.TexId)), state, state.TickDelta, told);
+			if (!chars.TryGetValue(c, out var v)) chars.Add(c, v = new CharView(Assets.Take("Char"), Assets));
+			v.Tick(c, Assets.Sheet(textures.Get(c.Frame.TexId)), state, state.TickDelta, true); // our bridge always tells the height of a jump; a guess would take a hitch for one
 		}
+		if (chains.Count > 0) FindThrowers(state);
 		settled = state.Level != null;
 	}
 
@@ -128,6 +158,7 @@ public sealed class ActorScene {
 			if (!chars.TryGetValue(state.Chars[i], out var v)) continue;
 			v.Draw(state.Chars[i], state, Squares, viewer);
 			Count(v.Body);
+			if (v.Shards != null) Count(v.Shards);
 			if (!v.Hidden || v.ShadowRadius > 0) Shadow(state.Level, v.Ground, v.ShadowRadius, v.ShadowStrength);
 		}
 		for (int i = 0; i < heaps.Count; i++) {
@@ -165,18 +196,23 @@ public sealed class ActorScene {
 
 	/// Bars and prices, once the head is where it will be in this frame.
 	public void DrawMarks(GameState state, in ActorViewer viewer) {
-		marks.Begin();
+		marks.Begin(); bars.Begin(); hurt.Clear();
 		for (int i = 0; i < state.Chars.Count; i++) {
 			var c = state.Chars[i];
 			if (!chars.TryGetValue(c, out var v)) continue;
 			v.HideSelf(c, viewer);
 			if (v.Body.Visible && Patrols.Marked(state.Level, c, v.Disguised)) Marks.Heading(marks, v.Ground, v.Heading, viewer.FirstPerson ? 1 : 1.3f);
 			if (v.Hidden || !WantsBar(c, v.Disguised)) continue;
+			var at = v.Ground + new Vector3(0, v.BarHeight(Time.deltaTime), 0);
+			hurt.Add(new Bar { C = c, At = at, Far = (at - viewer.Eye).sqrMagnitude });
+		}
+		hurt.Sort(farFirst); // nothing but this order puts the nearer one before the other
+		for (int i = 0; i < hurt.Count; i++) {
+			var c = hurt[i].C; var at = hurt[i].At;
 			float scale = viewer.FirstPerson ? 1 : 1.3f, width = Mathf.Max(0.35f, c.W / 16 * (4f / 6)) * scale;
-			var at = v.Ground + new Vector3(0, v.Lift + v.Height + 0.1f, 0);
 			// face to face it would be a board across the view
 			float near = viewer.FirstPerson ? Mathf.Clamp((at - viewer.Eye).magnitude / BarFull, 0.4f, 1) : 1;
-			Marks.HealthBar(marks, at, viewer.Eye, width * near, 0.055f * scale * Mathf.Max(near, 0.6f), c.Hp, c.Ht, c.Shield, DamageToCome(state, c));
+			Marks.HealthBar(bars, at, viewer.Eye, width * near, 0.055f * scale * Mathf.Max(near, 0.6f), c.Hp, c.Ht, c.Shield, DamageToCome(state, c));
 		}
 		for (int i = 0; i < heaps.Count; i++) {
 			var h = heaps[i];
@@ -185,7 +221,7 @@ public sealed class ActorScene {
 			if (viewer.FirstPerson && (at - viewer.Eye).sqrMagnitude > PriceDistance * PriceDistance) continue;
 			Marks.Price(marks, at, viewer.Eye, h.Price, viewer.FirstPerson ? 0.016f : 0.032f);
 		}
-		marks.End();
+		marks.End(); bars.End();
 	}
 
 	/// The rule of ui/CharHealthIndicator. The hero's health is on the status pane.
@@ -211,9 +247,9 @@ public sealed class ActorScene {
 
 	public void Dispose() {
 		Clear();
-		shadows.Dispose(); marks.Dispose();
+		shadows.Dispose(); marks.Dispose(); bars.Dispose();
 		Assets.Dispose();
-		foreach (var m in new[] { shadowMaterial, markMaterial }) if (Application.isPlaying) Object.Destroy(m); else Object.DestroyImmediate(m);
+		foreach (var m in new[] { shadowMaterial, markMaterial, barMaterial }) if (Application.isPlaying) Object.Destroy(m); else Object.DestroyImmediate(m);
 	}
 }
 
@@ -228,12 +264,14 @@ public sealed class ActorsSystem : GameSystem, IActors {
 	IWorldSpace world;
 	System.Func<int, float> floor;
 	InteractionSettings controls;
+	InteractionController hands;
 	Fx.IHeroLook look;
 	CharAnim heroAnim;
 
 	public int Solids => scene.Solids;
 	public int Triangles => scene.Triangles;
 	public int Pending => scene.Assets.Meshes.Pending;
+	public int Awaited => scene.Assets.Meshes.Awaited;
 	public int DrawCalls => scene.DrawCalls;
 
 	public override void Init() { Ctx.Provide<IActors>(this); }
@@ -242,6 +280,7 @@ public sealed class ActorsSystem : GameSystem, IActors {
 		rig = Ctx.Get<IRig>();
 		world = Ctx.Get<IWorldSpace>();
 		controls = Ctx.Get<InteractionSettings>();
+		hands = Ctx.Get<InteractionController>();
 		var terrain = Ctx.Get<World.ITerrain>();
 		if (terrain != null) floor = terrain.StandHeight;
 		look = Ctx.Get<Fx.IHeroLook>();
@@ -252,7 +291,12 @@ public sealed class ActorsSystem : GameSystem, IActors {
 		var fx = Ctx.Get<Fx.FxSettings>();
 		if (fx != null) { fx.HealthBars = false; fx.Heaps = false; }
 
+		Fx.FxPlacer.Raised = c => scene.Raised(c);
+		Fx.FxPlacer.Through = (c, from, along) => scene.View(c)?.Through(from, along) ?? 0;
+
 		State.CharRemoved.Add(scene.Remove);
+		State.VisualAdded.Add(scene.AddVisual);
+		State.VisualRemoved.Add(scene.RemoveVisual);
 		State.HeapsChanged.Add(() => scene.SetHeaps(State.Heaps));
 		State.PlantsChanged.Add(() => scene.SetPlants(State.Plants));
 		State.LevelChanged.Add(_ => scene.NewLevel());
@@ -275,6 +319,7 @@ public sealed class ActorsSystem : GameSystem, IActors {
 
 	ActorViewer Viewer(float dt) => new ActorViewer {
 		Eye = world.Root.InverseTransformPoint(rig.Camera.transform.position), FirstPerson = world.Mode == ViewMode.FirstPerson,
+		HideOwn = hands != null && !hands.Rig.LongWay,
 		Time = Time.time, Dt = dt, Alpha = State.Alpha, Floor = floor
 	};
 
@@ -302,6 +347,7 @@ public sealed class ActorsSystem : GameSystem, IActors {
 
 	public override void Dispose() {
 		if (scene == null) return;
+		Fx.FxPlacer.Through = null; Fx.FxPlacer.Raised = null;
 		weapon.Dispose(); offHand.Dispose();
 		scene.Dispose();
 	}

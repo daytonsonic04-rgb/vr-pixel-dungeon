@@ -32,7 +32,7 @@ public static class ProjectSetup {
 	const string BootScene = "Assets/SPDVR/Scenes/Boot.unity";
 	public const string PackageId = "com.spdvr.vrpixeldungeon";
 	const string GameVersion = "4.0.4";
-	const int VersionCode = 1;
+	const int VersionCode = 5; // one more with every release: 5 is 1.4
 
 	/// For -executeMethod. Exits with an error code when something could not be set.
 	public static void Run() {

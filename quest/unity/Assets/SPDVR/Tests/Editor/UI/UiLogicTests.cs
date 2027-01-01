@@ -49,6 +49,23 @@ public class UiLogicTests {
 		Sheet = new PixelSheet { Sheet = new SheetGeometry(p.Radius), Ref = p.Ref, Mpp = p.Mpp }
 	};
 
+	// FAILS IF: a message over the log's corner is still part of the log's picture, takes the whole log away, or cuts itself.
+	[Test] public void NoScrapOfAMessageInTheLog() {
+		var l = new PanelLayout();
+		l.Build(new List<UiRegion> { Region(RegionKind.Log, 1, 0, 486, 470, 200), Region(RegionKind.Toast, 2, 358, 621, 332, 69) }, 1280, 800, true);
+		var log = l.Panels.Find(p => p.Kind == RegionKind.Log); var toast = l.Panels.Find(p => p.Kind == RegionKind.Toast);
+		Assert.AreEqual(2, l.Panels.Count);
+		Assert.AreEqual(1, l.Covers.Count);
+		Assert.Less(log.CoverFrom, 1); Assert.GreaterOrEqual(toast.CoverFrom, 1);
+	}
+
+	// FAILS IF: the top of the status below the log is part of the log's picture, or more than that is taken from the log.
+	[Test] public void TheLogEndsAboveTheStatus() {
+		var l = new PanelLayout(); var all = FullHud(); l.Build(all, 1280, 800, true);
+		var log = l.Panels.Find(p => p.Kind == RegionKind.Log); var status = all.Find(r => r.Kind == RegionKind.Status);
+		Assert.Less(log.Px.Bottom, status.Y); Assert.Greater(log.Px.Bottom, status.Y - 3); Assert.AreEqual(590, log.Px.Y);
+	}
+
 	static UiRegion Region(RegionKind k, int id, int x, int y, int w, int h) => new UiRegion { Kind = k, Id = id, X = x, Y = y, W = w, H = h, ClassName = "" };
 
 	/// The game's landscape layout at 320x200, times four.
@@ -196,25 +213,20 @@ public class UiLogicTests {
 		Assert.AreEqual(before, l.Panels.Find(p => p.Anchor == UiAnchor.Window).Mpp, 1e-7f);
 	}
 
-	// FAILS IF: the pane that waits for an item is over 5 degrees beside the middle or covers the toolbar, in any view; it is
-	// under 30 or over 40 degrees wide or over 20 high; or the pane at the side, with nothing asked, changed size, place or angle.
-	[Test] public void ThePaneComesWhenAnItemIsAsked() {
+	// FAILS IF: in any view, hand or size the inventory is not straight over the hot bar and as wide, 1 to 5 cm above it, or one
+	// of them is not fixed in the view.
+	[Test] public void TheInventoryStandsOverTheHotBar() {
 		foreach (bool diorama in new[] { false, true }) foreach (bool left in new[] { false, true }) foreach (float size in new[] { 0.7f, 1f, 1.5f }) {
-			var layout = new PanelLayout { Choosing = true, Diorama = diorama, LeftHanded = left, Size = size };
+			var layout = new PanelLayout { Diorama = diorama, LeftHanded = left, Size = size };
 			layout.Build(FullHud(), SW, SH, true);
 			var pane = layout.Panels.Find(p => p.Kind == RegionKind.InventoryPane); var bar = layout.Panels.Find(p => p.Kind == RegionKind.Toolbar);
+			Assert.IsTrue(pane.Locked && bar.Locked);
 			var b = Panel(pane, 0, Head, null); var t = Panel(bar, 0, Head, null);
-			Assert.Less(Math.Abs(UiPose.YawOf(b.PointAt(new Vector2(pane.Px.X + pane.Px.W / 2, pane.Px.Y + pane.Px.H / 2)) - Head)), 5);
-			Assert.Greater(UiPose.PitchOf(b.PointAt(new Vector2(pane.Ref.x, pane.Px.Bottom)) - Head), UiPose.PitchOf(t.PointAt(new Vector2(bar.Ref.x, bar.Px.Y)) - Head));
-			float midX = pane.Px.X + pane.Px.W / 2, midY = pane.Px.Y + pane.Px.H / 2;
-			float Seen(float x0, float y0, float x1, float y1) => Vector3.Angle(b.PointAt(new Vector2(x0, y0)) - Head, b.PointAt(new Vector2(x1, y1)) - Head);
-			float wide = Seen(pane.Px.X, midY, pane.Px.Right, midY);
-			Assert.GreaterOrEqual(wide, 30f); Assert.LessOrEqual(wide, 40f);
-			Assert.LessOrEqual(Seen(midX, pane.Px.Y, midX, pane.Px.Bottom), 20f);
-			layout.Choosing = false; layout.Build(FullHud(), SW, SH, true);
-			var side = layout.Panels.Find(p => p.Kind == RegionKind.InventoryPane);
-			Assert.AreEqual(left ? -45.5f : 45.5f, side.Yaw); Assert.AreEqual(diorama ? -20f : -27f, side.Pitch);
-			Assert.AreEqual(PanelLayout.MppFor(41, diorama ? 1.1f : 0.85f, SW), side.Mpp, 1e-7f);
+			foreach (float k in new[] { 0f, 0.5f, 1f }) {
+				Vector3 under = b.PointAt(new Vector2(pane.Px.X + pane.Px.W * k, pane.Px.Bottom)), over = t.PointAt(new Vector2(bar.Px.X + bar.Px.W * k, bar.Px.Y));
+				Assert.AreEqual(UiPose.YawOf(over - Head), UiPose.YawOf(under - Head), 1.5f, "the edges at " + k);
+				Assert.Greater(under.y, over.y); Assert.That((under - over).magnitude, Is.InRange(0.01f, 0.05f));
+			}
 		}
 	}
 
@@ -249,15 +261,13 @@ public class UiLogicTests {
 		}
 	}
 
-	// FAILS IF: two HUD panels cover each other as seen from the head, in either interface, hand setting, view mode or size,
-	// whether an item is asked for or not.
+	// FAILS IF: two HUD panels cover each other as seen from the head, in either interface, hand setting, view mode or size.
 	[Test] public void HudPanelsDoNotOverlap() {
 		foreach (float size in new[] { 0.7f, 1f, 1.25f, 1.5f })
 			foreach (bool left in new[] { false, true })
 				foreach (bool diorama in new[] { false, true })
-				foreach (bool choosing in new[] { false, true })
 				foreach (bool full in new[] { false, true }) {
-					var layout = new PanelLayout { LeftHanded = left, Diorama = diorama, Size = size, Choosing = choosing };
+					var layout = new PanelLayout { LeftHanded = left, Diorama = diorama, Size = size };
 					var regions = full ? FullHud() : Hud();
 					regions.Add(Region(RegionKind.Toast, 9, 420, 560, 440, 80));
 					layout.Build(regions, SW, SH, true);
@@ -276,7 +286,7 @@ public class UiLogicTests {
 					}
 					for (int i = 0; i < boxes.Count; i++) for (int j = i + 1; j < boxes.Count; j++) {
 						if (names[i].StartsWith("Tag") && names[j].StartsWith("Tag")) continue; // on one sheet, side by side
-						Assert.IsFalse(boxes[i].Overlaps(boxes[j]), names[i] + " and " + names[j] + " full=" + full + " left=" + left + " diorama=" + diorama + " choosing=" + choosing + " size=" + size
+						Assert.IsFalse(boxes[i].Overlaps(boxes[j]), names[i] + " and " + names[j] + " full=" + full + " left=" + left + " diorama=" + diorama + " size=" + size
 							+ Text(boxes[i]) + Text(boxes[j]));
 					}
 				}
@@ -536,12 +546,12 @@ public class UiLogicTests {
 
 	// FAILS IF: anything moves while the head stays in the dead zone, or a turn of 170 degrees across +-180 does not
 	// arrive within 2 seconds, overshoots by more than 2 degrees, or takes the long way.
-	/// FAILS IF the panels around the player start to follow before the player faces the inventory at the side.
+	/// FAILS IF the panels around the player start to follow before the player faces the one at the side (the log).
 	[Test]
-	public void InventoryCanBeFaced() {
+	public void PanelsAtTheSideCanBeFaced() {
 		var f = new LazyFollow { YawDeadZone = UiSystem.HudYawDeadZone };
 		f.Snap(0, Vector3.zero);
-		for (int i = 0; i < 300; i++) f.Update(Mathf.Min(66, i), Vector3.zero, 1 / 72f); // 45.5 to its middle, 20.5 to its edge
+		for (int i = 0; i < 300; i++) f.Update(Mathf.Min(66, i), Vector3.zero, 1 / 72f);
 		Assert.AreEqual(0, f.Yaw);
 		for (int i = 0; i < 300; i++) f.Update(100, Vector3.zero, 1 / 72f);
 		Assert.Less(Mathf.Abs(f.Yaw - 100), 2, "it has to come along in the end");

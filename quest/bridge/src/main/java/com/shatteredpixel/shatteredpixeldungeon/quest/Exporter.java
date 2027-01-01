@@ -10,7 +10,10 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.quest;
 
+import com.shatteredpixel.shatteredpixeldungeon.ui.Toolbar;
+import com.shatteredpixel.shatteredpixeldungeon.ui.QuestUi;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.Rankings;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.QuestScenes;
@@ -39,6 +42,7 @@ class Exporter implements UiSurface.Listener {
 	private final WorldExport world = new WorldExport( textures, visuals );
 	private final PlayerExport player = new PlayerExport( textures );
 	private final HintsExport hints = new HintsExport();
+	private final SightExport sight = new SightExport( textures, world );
 	private final Regions regions = new Regions( visuals );
 
 	private int client;
@@ -83,6 +87,7 @@ class Exporter implements UiSurface.Listener {
 		world.clientChanged();
 		player.clientChanged();
 		hints.clientChanged();
+		sight.clientChanged();
 		texts.clientChanged();
 		restartUi();
 		return true;
@@ -139,9 +144,41 @@ class Exporter implements UiSurface.Listener {
 		}
 	}
 
+	//the picture of a run comes once, when the original's game over stands there, or after a won game at the rankings
+	private static final float AFTER_BANNER = 3, AFTER_WIN = 0.8f;
+	private boolean runShown, won;
+	private float runWait;
+
+	private void runEnd( float elapsed ) {
+		if (runShown || Game.switchingScene() || scene == null) return;
+		boolean over = scene instanceof GameScene
+				? Dungeon.hero != null && !Dungeon.hero.isAlive() && Inputs.top( com.shatteredpixel.shatteredpixeldungeon.ui.Banner.class ) != null
+				: won && scene instanceof com.shatteredpixel.shatteredpixeldungeon.scenes.RankingsScene;
+		//nothing is put over what the player has opened himself
+		if (!over || Inputs.top( com.shatteredpixel.shatteredpixeldungeon.ui.Window.class ) != null) {
+			runWait = 0;
+			return;
+		}
+		if ((runWait += elapsed) < (won ? AFTER_WIN : AFTER_BANNER)) return;
+		runShown = true;
+		won = false;
+		try {
+			Rankings r = Rankings.INSTANCE;
+			Rankings.Record rec = !Dungeon.daily ? r.lastRecord >= 0 && r.lastRecord < r.records.size() ? r.records.get( r.lastRecord ) : null
+					: Dungeon.dailyReplay ? r.latestDailyReplay : r.latestDaily;
+			if (rec != null) ((com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene)scene).addToFront( new WndRun( rec, surface, config.pictures ) );
+		} catch (RuntimeException e) {
+			//the game goes on without it
+			com.badlogic.gdx.Gdx.app.error( "SPDVR", "no picture of the run", e );
+		}
+	}
+
 	private void checkScene() {
 		Scene now = Game.scene();
 		if (now == scene) return;
+		won = scene instanceof com.shatteredpixel.shatteredpixeldungeon.scenes.SurfaceScene || scene instanceof com.shatteredpixel.shatteredpixeldungeon.scenes.AmuletScene;
+		runShown = false;
+		runWait = 0;
 		scene = now;
 		sceneSent = false;
 		parts = now instanceof GameScene && Dungeon.level != null ? QuestScenes.parts( (GameScene)now ) : null;
@@ -149,6 +186,7 @@ class Exporter implements UiSurface.Listener {
 			level = Dungeon.level;
 			QuestScenes.detachPointer( QuestScenes.selector() );
 			world.begin( level );
+			sight.levelChanged();
 		}
 		events.sceneChanged( now );
 	}
@@ -156,6 +194,8 @@ class Exporter implements UiSurface.Listener {
 	/** after every step of the game */
 	void watch( float elapsed ) {
 		checkScene();
+		if (parts != null) QuestUi.keepBar( (Toolbar)parts.toolbar, elapsed );
+		runEnd( elapsed );
 		events.watch( parts );
 		sinceTick += elapsed;
 	}
@@ -194,6 +234,7 @@ class Exporter implements UiSurface.Listener {
 			world.export( parts, tick, first );
 			player.export( body );
 			hints.export( parts, body );
+			sight.export( level, body );
 			if (tick % 120 == 0) textures.clean();
 			out.bytes( textureOut.data, 0, textureOut.size );
 			out.bytes( first.data, 0, first.size );

@@ -1,0 +1,52 @@
+# DM-300 is a boxy robot with a front: two eyes, a grille, a drill arm on either side, tracks.
+# FAILS IF: it cannot be placed or does not strike, or an error is logged.
+# LOOK, wrong is: not exactly two eyes, its front not towards the player, a flat or lopsided body, holes, an arm missing or not
+# striking out; from the tabletop its front not towards the hero.
+hands on
+limit 90
+until ui 60
+debug newgame WARRIOR AAA-AAA-AAA
+until ingame 60
+until settled 60
+debug god on
+debug goto 15
+until depth 15 90
+until ingame 60
+until settled 60
+until shown 30
+debug map
+wait 1
+go on cell 16 20
+debug spawn DM300 @+0,-3
+wait 1
+until ready 10
+cam char DM300 0 75
+film start move 30
+shot far
+action wait
+wait 1
+until ready 10
+action wait
+wait 1
+until ready 10
+action wait
+wait 1
+until ready 10
+cam char DM300 0 90
+shot near
+action wait
+wait 1
+until ready 10
+action wait
+wait 1
+until ready 10
+film stop
+click left stick
+wait 2
+expect mode Diorama
+cam hero 1.8 0.6 1.1 -70 20 60
+wait 0.5
+shot side
+cam hero -1.8 -2 1.3 55 25 60
+wait 0.5
+shot back

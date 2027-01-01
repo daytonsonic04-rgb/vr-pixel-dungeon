@@ -13,11 +13,11 @@ cam first 0 10
 aim left ahead -5 5
 wait 0.3
 aim right cell +2 -2
-press left grip
+click right stick
+wait 0.2
+stick right 0 1
 wait 0.3
-aim left wheel 0
-wait 0.3
-release left grip
+stick right 0 0
 until targeting
 wait 0.4
 expect aims arc

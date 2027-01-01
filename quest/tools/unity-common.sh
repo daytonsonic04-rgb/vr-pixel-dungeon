@@ -10,7 +10,7 @@ mkdir -p "$project/Logs"
 # run_unity <log name> <unity arguments...>   Queues for the Unity lock; on failure prints what matters of the log.
 run_unity() {
   local log="$project/Logs/$1.log"; shift
-  "$tools/lock.sh" "${SPDVR_UNITY_LOCK:-unity}" "$UNITY" -batchmode -projectPath "$project" -logFile "$log" "$@"
+  "$tools/lock.sh" "${SPDVR_UNITY_LOCK:-unity${SPDVR_PROJECT:+-$(basename "$SPDVR_PROJECT")}}" "$UNITY" -batchmode -projectPath "$project" -logFile "$log" "$@"
   local code=$?
   if [ $code -ne 0 ]; then
     echo "Unity failed with code $code; full log: $log" >&2

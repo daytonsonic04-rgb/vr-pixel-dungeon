@@ -1,0 +1,553 @@
+# Characters 92 to 104, each placed in the real game and photographed. Written by quest/tools/creatures.py; change that, not this.
+# FAILS IF: a character does not appear with the right row of its sheet and a 3D body of its own, does not do what it is told (attack,
+# spell, run), the host refuses a command, or an error is logged.
+# LOOK, wrong is: pink, black, holes, parts missing or apart, sunk or floating (but flyers); its front not towards the player; the
+# three idle pictures the same though its pixel sprite moves, or more movement than the sprite has; an attack that does not reach out
+# or jumps between pictures; feet that slide on the run; a body that is gone at once when it dies; colours unlike the original.
+# For wards, lotus, crystal spire and sentry the idle pictures must be the SAME: they stand still.
+hands on
+hand right 0.25 1.15 0.35
+hand left -0.25 1.15 0.35
+limit 600
+bare on
+until ui 60
+debug newgame WARRIOR AAA-AAA-AAA
+wait 1
+until ingame 60
+until settled 60
+debug goto 4
+until depth 4 90
+until ingame 60
+until settled 60
+until shown 30
+debug stage
+wait 0.5
+until settled 60
+# ---- 92 Sentry
+say 092-sentry
+debug place Sentry @8,9
+until body sentry:0 10
+cam first 0 18 60
+until settled 20
+expect body sentry:0
+wait 0.6
+shot 092-sentry/2-idle-1.jpg
+wait 1.33333
+shot 092-sentry/2-idle-2.jpg
+wait 1.33333
+shot 092-sentry/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 092-sentry/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 18 60
+film start 092-sentry/4-charge 9
+wait 0.12
+debug act call charge
+wait 1
+film stop
+cam first 0 18 60
+film start 092-sentry/4-ray 9
+wait 0.12
+debug act zap
+wait 1
+film stop
+# ---- 93 Guardian
+say 093-guardian
+debug place EarthGuardian @8,6 foe
+until body guardian:0 10
+cam first 0 18 60
+wait 0.4
+film start 093-guardian/1-run 20
+debug act run @8,9
+until anim EarthGuardian Run 3
+wait 0.45
+film stop
+until settled 20
+expect body guardian:0
+wait 0.6
+shot 093-guardian/2-idle-1.jpg
+wait 1.16667
+shot 093-guardian/2-idle-2.jpg
+wait 1.16667
+shot 093-guardian/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 093-guardian/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place EarthGuardian @8,10 foe
+until body guardian:0 10
+cam first 0 24 80
+wait 0.6
+film start 093-guardian/5-attack 9
+wait 0.12
+debug act attack
+until anim EarthGuardian Attack 3
+wait 0.95
+film stop
+debug place EarthGuardian @8,9 foe
+until body guardian:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 093-guardian/6-die-1.jpg
+wait 0.5
+shot 093-guardian/6-die-2.jpg
+# ---- 94 Vault fire elemental boss
+say 094-vault-fire-elemental-boss
+debug place VaultBossElemental @8,5 form=FIRE
+until body vault_boss_elemental:0 10
+cam first 0 0 85
+wait 0.4
+film start 094-vault-fire-elemental-boss/1-run 20
+debug act run @8,8
+until anim VaultBossElemental Run 3
+wait 0.45
+film stop
+until settled 20
+expect body vault_boss_elemental:0
+wait 0.6
+shot 094-vault-fire-elemental-boss/2-idle-1.jpg
+wait 1.06667
+shot 094-vault-fire-elemental-boss/2-idle-2.jpg
+wait 1.06667
+shot 094-vault-fire-elemental-boss/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 60
+wait 0.3
+shot 094-vault-fire-elemental-boss/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 0 85
+debug act set spTargetCell @8,11
+film start 094-vault-fire-elemental-boss/4-zap 9
+wait 0.12
+debug act zap
+until anim VaultBossElemental Zap 3
+wait 1.1
+film stop
+cam first 0 0 85
+film start 094-vault-fire-elemental-boss/4-operate 9
+wait 0.12
+debug act operate
+until anim VaultBossElemental Operate 3
+wait 1.3
+film stop
+debug place VaultBossElemental @8,10 form=FIRE
+until body vault_boss_elemental:0 10
+cam first 0 0 90
+wait 0.6
+film start 094-vault-fire-elemental-boss/5-attack 9
+wait 0.12
+debug act attack
+until anim VaultBossElemental Attack 3
+wait 0.95
+film stop
+debug place VaultBossElemental @8,8 form=FIRE
+until body vault_boss_elemental:0 10
+cam first 0 0 85
+wait 0.6
+debug act die
+wait 0.18
+shot 094-vault-fire-elemental-boss/6-die-1.jpg
+wait 0.5
+shot 094-vault-fire-elemental-boss/6-die-2.jpg
+# ---- 95 Vault frost elemental boss
+say 095-vault-frost-elemental-boss
+debug place VaultBossElemental @8,5 form=FROST
+until body vault_boss_elemental:1 10
+cam first 0 0 85
+wait 0.4
+film start 095-vault-frost-elemental-boss/1-run 20
+debug act run @8,8
+until anim VaultBossElemental Run 3
+wait 0.45
+film stop
+until settled 20
+expect body vault_boss_elemental:1
+wait 0.6
+shot 095-vault-frost-elemental-boss/2-idle-1.jpg
+wait 1.33333
+shot 095-vault-frost-elemental-boss/2-idle-2.jpg
+wait 1.33333
+shot 095-vault-frost-elemental-boss/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 60
+wait 0.3
+shot 095-vault-frost-elemental-boss/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 0 85
+debug act set spTargetCell @8,11
+film start 095-vault-frost-elemental-boss/4-zap 9
+wait 0.12
+debug act zap
+until anim VaultBossElemental Zap 3
+wait 1.1
+film stop
+cam first 0 0 85
+film start 095-vault-frost-elemental-boss/4-operate 9
+wait 0.12
+debug act operate
+until anim VaultBossElemental Operate 3
+wait 1.3
+film stop
+debug place VaultBossElemental @8,10 form=FROST
+until body vault_boss_elemental:1 10
+cam first 0 0 90
+wait 0.6
+film start 095-vault-frost-elemental-boss/5-attack 9
+wait 0.12
+debug act attack
+until anim VaultBossElemental Attack 3
+wait 0.95
+film stop
+debug place VaultBossElemental @8,8 form=FROST
+until body vault_boss_elemental:1 10
+cam first 0 0 85
+wait 0.6
+debug act die
+wait 0.18
+shot 095-vault-frost-elemental-boss/6-die-1.jpg
+wait 0.5
+shot 095-vault-frost-elemental-boss/6-die-2.jpg
+# ---- 96 Vault shock elemental boss
+say 096-vault-shock-elemental-boss
+debug place VaultBossElemental @8,5 form=SHOCK
+until body vault_boss_elemental:2 10
+cam first 0 0 85
+wait 0.4
+film start 096-vault-shock-elemental-boss/1-run 20
+debug act run @8,8
+until anim VaultBossElemental Run 3
+wait 0.45
+film stop
+until settled 20
+expect body vault_boss_elemental:2
+wait 0.6
+shot 096-vault-shock-elemental-boss/2-idle-1.jpg
+wait 0.8
+shot 096-vault-shock-elemental-boss/2-idle-2.jpg
+wait 0.8
+shot 096-vault-shock-elemental-boss/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 60
+wait 0.3
+shot 096-vault-shock-elemental-boss/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 0 85
+debug act set spTargetCell @8,11
+film start 096-vault-shock-elemental-boss/4-zap 9
+wait 0.12
+debug act zap
+until anim VaultBossElemental Zap 3
+wait 1.1
+film stop
+cam first 0 0 85
+film start 096-vault-shock-elemental-boss/4-operate 9
+wait 0.12
+debug act operate
+until anim VaultBossElemental Operate 3
+wait 1.3
+film stop
+debug place VaultBossElemental @8,10 form=SHOCK
+until body vault_boss_elemental:2 10
+cam first 0 0 90
+wait 0.6
+film start 096-vault-shock-elemental-boss/5-attack 9
+wait 0.12
+debug act attack
+until anim VaultBossElemental Attack 3
+wait 0.95
+film stop
+debug place VaultBossElemental @8,8 form=SHOCK
+until body vault_boss_elemental:2 10
+cam first 0 0 85
+wait 0.6
+debug act die
+wait 0.18
+shot 096-vault-shock-elemental-boss/6-die-1.jpg
+wait 0.5
+shot 096-vault-shock-elemental-boss/6-die-2.jpg
+# ---- 97 Shopkeeper
+say 097-shopkeeper
+debug place Shopkeeper @8,9
+until body shopkeeper:0 10
+cam first 0 18 60
+until settled 20
+expect body shopkeeper:0
+wait 0.6
+shot 097-shopkeeper/2-idle-1.jpg
+wait 1.2
+shot 097-shopkeeper/2-idle-2.jpg
+wait 1.2
+shot 097-shopkeeper/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 097-shopkeeper/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+# ---- 98 Sheep
+say 098-sheep
+debug place Sheep @8,9
+until body sheep:0 10
+cam first 0 18 60
+until settled 20
+expect body sheep:0
+wait 0.6
+shot 098-sheep/2-idle-1.jpg
+wait 1.33333
+shot 098-sheep/2-idle-2.jpg
+wait 1.33333
+shot 098-sheep/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 098-sheep/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+# ---- 99 Bee
+say 099-bee
+debug place Bee @8,6 foe
+until body bee:0 10
+cam first 0 18 60
+wait 0.4
+film start 099-bee/1-run 20
+debug act run @8,9
+until anim Bee Run 3
+wait 0.45
+film stop
+until settled 20
+expect body bee:0
+wait 0.6
+shot 099-bee/2-idle-1.jpg
+wait 1
+shot 099-bee/2-idle-2.jpg
+wait 1
+shot 099-bee/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 099-bee/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Bee @8,10 foe
+until body bee:0 10
+cam first 0 24 80
+wait 0.6
+film start 099-bee/5-attack 9
+wait 0.12
+debug act attack
+until anim Bee Attack 3
+wait 0.95
+film stop
+debug place Bee @8,9 foe
+until body bee:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 099-bee/6-die-1.jpg
+wait 0.5
+shot 099-bee/6-die-2.jpg
+# ---- 100 Spirit hawk
+say 100-spirit-hawk
+debug place HawkAlly @8,6 foe
+until body spirit_hawk:0 10
+cam first 0 4 60
+wait 0.4
+film start 100-spirit-hawk/1-run 20
+debug act run @8,9
+until anim HawkAlly Run 3
+wait 0.45
+film stop
+until settled 20
+expect body spirit_hawk:0
+wait 0.6
+shot 100-spirit-hawk/2-idle-1.jpg
+wait 1
+shot 100-spirit-hawk/2-idle-2.jpg
+wait 1
+shot 100-spirit-hawk/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 100-spirit-hawk/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place HawkAlly @8,10 foe
+until body spirit_hawk:0 10
+cam first 0 4 80
+wait 0.6
+film start 100-spirit-hawk/5-attack 9
+wait 0.12
+debug act attack
+until anim HawkAlly Attack 3
+wait 0.95
+film stop
+debug place HawkAlly @8,9 foe
+until body spirit_hawk:0 10
+cam first 0 4 60
+wait 0.6
+debug act die
+wait 0.18
+shot 100-spirit-hawk/6-die-1.jpg
+wait 0.5
+shot 100-spirit-hawk/6-die-2.jpg
+# ---- 101 Ninja log
+say 101-ninja-log
+debug place NinjaLog @8,9
+until body ninja_log:0 10
+cam first 0 18 60
+until settled 20
+expect body ninja_log:0
+wait 0.6
+shot 101-ninja-log/2-idle-1.jpg
+wait 1.33333
+shot 101-ninja-log/2-idle-2.jpg
+wait 1.33333
+shot 101-ninja-log/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 101-ninja-log/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place NinjaLog @8,9
+until body ninja_log:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 101-ninja-log/6-die-1.jpg
+wait 0.5
+shot 101-ninja-log/6-die-2.jpg
+# ---- 102 Lotus
+say 102-lotus
+debug place Lotus @8,9
+until body lotus:0 10
+cam first 0 18 60
+until settled 20
+expect body lotus:0
+wait 0.6
+shot 102-lotus/2-idle-1.jpg
+wait 1.33333
+shot 102-lotus/2-idle-2.jpg
+wait 1.33333
+shot 102-lotus/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 102-lotus/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Lotus @8,9
+until body lotus:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 102-lotus/6-die-1.jpg
+wait 0.5
+shot 102-lotus/6-die-2.jpg
+# ---- 103 Ward
+say 103-ward
+debug place Ward @8,9 tier=3
+until body wards:0 10
+cam first 0 18 60
+until settled 20
+expect body wards:0
+wait 0.6
+shot 103-ward/2-idle-1.jpg
+wait 1.33333
+shot 103-ward/2-idle-2.jpg
+wait 1.33333
+shot 103-ward/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 103-ward/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 18 60
+film start 103-ward/4-zap 9
+wait 0.12
+debug act zap
+wait 1
+film stop
+debug place Ward @8,9 tier=3
+until body wards:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 103-ward/6-die-1.jpg
+wait 0.5
+shot 103-ward/6-die-2.jpg
+# ---- 104 Ward sentry
+say 104-ward-sentry
+debug place Ward @8,9 tier=5
+until body wards:0 10
+cam first 0 18 60
+until settled 20
+expect body wards:0
+wait 0.6
+shot 104-ward-sentry/2-idle-1.jpg
+wait 1.33333
+shot 104-ward-sentry/2-idle-2.jpg
+wait 1.33333
+shot 104-ward-sentry/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 104-ward-sentry/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 18 60
+film start 104-ward-sentry/4-zap 9
+wait 0.12
+debug act zap
+wait 1
+film stop
+debug place Ward @8,9 tier=5
+until body wards:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 104-ward-sentry/6-die-1.jpg
+wait 0.5
+shot 104-ward-sentry/6-die-2.jpg

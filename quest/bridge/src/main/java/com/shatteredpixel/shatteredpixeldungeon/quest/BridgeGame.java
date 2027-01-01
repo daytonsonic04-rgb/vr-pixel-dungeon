@@ -178,10 +178,13 @@ public class BridgeGame extends ShatteredPixelDungeon {
 		exporter.drawn( System.nanoTime() );
 	}
 
+	private final TurnSaves turns = new TurnSaves();
+
 	@Override
 	protected void step() {
 		if (debug.speed() <= 1) {
 			super.step();
+			if (!paused) turns.step( scene );
 		} else {
 			fast( debug.speed() );
 		}

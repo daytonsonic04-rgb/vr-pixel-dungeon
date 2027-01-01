@@ -18,7 +18,7 @@ public static class Msg {
 	// server to client
 	public const byte HelloAck = 1, Scene = 2, Texture = 3, TextureGone = 4, Level = 5, Cells = 6, CustomTiles = 7,
 		Visuals = 8, Chars = 9, Heaps = 10, Traps = 11, Plants = 12, Player = 13, Regions = 14, UiFrame = 15, Sound = 16,
-		Music = 17, Event = 18, TextInput = 19, Targeting = 20, Log = 21, TickEnd = 22, CharExtra = 23, Hints = 24;
+		Music = 17, Event = 18, TextInput = 19, Targeting = 20, Log = 21, TickEnd = 22, CharExtra = 23, Hints = 24, Sight = 25, Ways = 26;
 }
 
 public sealed class ProtocolException : Exception {

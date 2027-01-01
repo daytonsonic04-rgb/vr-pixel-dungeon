@@ -167,6 +167,13 @@ class Client implements Closeable {
 		enter( serial );
 	}
 
+	/** goes on with what was saved */
+	void load( int slot ) throws IOException {
+		int serial = world.levelSerial;
+		debug( "load " + slot );
+		enter( serial );
+	}
+
 	void goTo( int depth ) throws IOException {
 		int serial = world.levelSerial;
 		debug( "goto " + depth );

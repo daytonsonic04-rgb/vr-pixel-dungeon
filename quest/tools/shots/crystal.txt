@@ -1,0 +1,30 @@
+# A crystal door with a chest and a rat behind it, through his eyes and from above.
+# FAILS IF: an error is logged.
+# LOOK, wrong is: the rat or the chest not seen through the door; the door or its lock not to be made out, or not blue; the stone
+# round the door see-through as well.
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+until shown 30
+wait 1
+debug god on
+hand left -0.3 1.0 0.3
+hand right 0.3 1.0 0.3 0 -40
+go on cell 8 8
+until ready
+debug terrain 31 @8,6
+debug chest CHEST @8,4
+debug spawn Rat @8,5
+wait 1
+cam first 0 5 80
+wait 0.5
+shot y01-door
+state y01
+click left stick
+wait 2
+expect mode Diorama
+cam rig 0 1.5 0.1 0 55 70
+wait 1
+shot y02-above

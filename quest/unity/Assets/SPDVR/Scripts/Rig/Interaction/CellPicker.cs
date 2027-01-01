@@ -35,14 +35,22 @@ public static class CellPicker {
 
 	/// Origin and direction in world-root local space; the direction must be normalised.
 	/// includeHero: the hero's own body can be pointed at (diorama).
-	public static Pick Cast(InteractionWorld w, Vector3 origin, Vector3 dir, bool includeHero) {
+	/// past: a barrel or statue does not stop the ray if there is somewhere to go, or someone, behind it.
+	public static Pick Cast(InteractionWorld w, Vector3 origin, Vector3 dir, bool includeHero, bool past = false) {
 		Pick hit = CastTerrain(w, origin, dir);
+		float reach = hit.Distance;
+		if (past && hit.Kind == PickKind.Object && InteractionWorld.Scenery(w.Terrain[hit.Cell])) {
+			Pick beyond = CastTerrain(w, origin, dir, true);
+			reach = beyond.Distance;
+			if (beyond.Kind == PickKind.Wall ? w.Valid(beyond.Front) && w.Known(beyond.Front) && w.Passable(beyond.Front) && beyond.Front != w.HeroCell
+				: beyond.Hit && beyond.Kind != PickKind.Unknown) hit = beyond;
+		}
 		if (!includeHero && OnSelfDisc(w, hit)) {
 			if (w.HeapAt(hit.Cell)) hit.Kind = PickKind.Heap;
 			return hit;
 		}
 		// a character pressed against a wall still counts a little beyond the point where the ray ends
-		float limit = hit.Distance + 0.05f;
+		float limit = reach + 0.05f;
 
 		int best = -1;
 		float bestT = 0, bestMiss = float.MaxValue;
@@ -85,6 +93,23 @@ public static class CellPicker {
 		return hit;
 	}
 
+	/// Whoever the hero can strike from his cell, or while he aims whoever he sees, can be pointed at through a wall's corner: in the
+	/// original a click on the cell is enough. The hand is often in that corner or behind it while the eyes look past it.
+	/// Nothing when nobody like that is in the ray.
+	public static Pick CastPastWalls(InteractionWorld w, Vector3 origin, Vector3 dir) {
+		int best = -1;
+		float bestT = 0, bestMiss = float.MaxValue;
+		for (int i = 0; i < w.Chars.Count; i++) {
+			PickChar c = w.Chars[i];
+			if (c.Id == w.HeroId || !(w.Targeting || w.CanAttack(c))) continue;
+			if (!Box(origin, dir, c.Foot, Mathf.Clamp(c.Width * 0.5f, 0.28f, 1.2f), Mathf.Max(c.Height, 0.45f), MaxDistance, out float t, out float miss)) continue;
+			if (miss < bestMiss - 1e-4f || Mathf.Abs(miss - bestMiss) <= 1e-4f && t < bestT) { best = i; bestT = t; bestMiss = miss; }
+		}
+		if (best < 0) return Pick.Nothing(origin + dir * MaxDistance, MaxDistance);
+		PickChar who = w.Chars[best];
+		return new Pick { Kind = PickKind.Char, Cell = who.Cell, Front = who.Cell, CharId = who.Id, Point = origin + dir * bestT, Distance = bestT };
+	}
+
 	/// Radius of the disc on the floor under the player that stands for the hero's own cell, in cells.
 	public const float SelfRadius = 0.32f;
 	/// The ray ends on that disc. Whoever stands beside it, however broad, does not take it away.
@@ -124,7 +149,8 @@ public static class CellPicker {
 	}
 
 	/// The first wall, door, furniture or floor along the ray.
-	public static Pick CastTerrain(InteractionWorld w, Vector3 o, Vector3 d) {
+	/// past: scenery stops it only where it ends at its foot.
+	public static Pick CastTerrain(InteractionWorld w, Vector3 o, Vector3 d, bool past = false) {
 		int x = Mathf.FloorToInt(o.x), y = Mathf.FloorToInt(-o.z); // y = row, growing towards -z
 		float dRow = -d.z, oRow = -o.z;
 		int stepX = d.x > 0 ? 1 : -1, stepY = dRow > 0 ? 1 : -1;
@@ -144,7 +170,7 @@ public static class CellPicker {
 				if (known) {
 					float h = w.BlockHeight(cell);
 					// the hand itself may be inside furniture; only what lies ahead can stop the ray
-					if (h > 0) {
+					if (h > 0 && !(past && InteractionWorld.Scenery(w.Terrain[cell]))) {
 						byte t = w.Terrain[cell];
 						float half = 0.5f - InteractionWorld.Inset(t);
 						if (Slab(o, d, w.Centre(cell), half, h, leave + 1e-3f, out float at) && (at > 0 || !first)) {

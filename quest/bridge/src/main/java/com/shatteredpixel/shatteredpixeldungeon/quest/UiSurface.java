@@ -69,6 +69,27 @@ class UiSurface {
 		this.gl = gl;
 	}
 
+	/** the floor as the original draws it, see WorldPicture */
+	String worldPicture( com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene scene, com.badlogic.gdx.files.FileHandle file ) {
+		try {
+			return WorldPicture.write( gl, scene, file );
+		} finally {
+			bind( width, height );
+		}
+	}
+
+	UiGL gl() {
+		return gl;
+	}
+
+	int width() {
+		return width;
+	}
+
+	int height() {
+		return height;
+	}
+
 	/** makes the surface the target of all drawing */
 	void bind( int w, int h ) {
 		if (framebuffer == 0 || w != width || h != height) {

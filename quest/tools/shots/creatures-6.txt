@@ -1,0 +1,664 @@
+# Characters 66 to 78, each placed in the real game and photographed. Written by quest/tools/creatures.py; change that, not this.
+# FAILS IF: a character does not appear with the right row of its sheet and a 3D body of its own, does not do what it is told (attack,
+# spell, run), the host refuses a command, or an error is logged.
+# LOOK, wrong is: pink, black, holes, parts missing or apart, sunk or floating (but flyers); its front not towards the player; the
+# three idle pictures the same though its pixel sprite moves, or more movement than the sprite has; an attack that does not reach out
+# or jumps between pictures; feet that slide on the run; a body that is gone at once when it dies; colours unlike the original.
+# For wards, lotus, crystal spire and sentry the idle pictures must be the SAME: they stand still.
+hands on
+hand right 0.25 1.15 0.35
+hand left -0.25 1.15 0.35
+limit 600
+bare on
+until ui 60
+debug newgame WARRIOR AAA-AAA-AAA
+wait 1
+until ingame 60
+until settled 60
+debug goto 4
+until depth 4 90
+until ingame 60
+until settled 60
+until shown 30
+debug stage
+wait 0.5
+until settled 60
+# ---- 66 Senior monk
+say 066-senior-monk
+debug place Senior @8,6
+until body monk:1 10
+cam first 0 18 60
+wait 0.4
+film start 066-senior-monk/1-run 20
+debug act run @8,9
+until anim Senior Run 3
+wait 0.45
+film stop
+until settled 20
+expect body monk:1
+wait 0.6
+shot 066-senior-monk/2-idle-1.jpg
+wait 1.33333
+shot 066-senior-monk/2-idle-2.jpg
+wait 1.33333
+shot 066-senior-monk/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 066-senior-monk/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Senior @8,10
+until body monk:1 10
+wait 0.5
+cam first 0 24 80
+film start 066-senior-monk/4-kick 9
+wait 0.12
+debug act play kick
+until anim Senior Attack|Other 3
+wait 1
+film stop
+debug place Senior @8,10
+until body monk:1 10
+cam first 0 24 80
+wait 0.6
+film start 066-senior-monk/5-attack 9
+wait 0.12
+debug act attack
+until anim Senior Attack 3
+wait 0.95
+film stop
+debug place Senior @8,9
+until body monk:1 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 066-senior-monk/6-die-1.jpg
+wait 0.5
+shot 066-senior-monk/6-die-2.jpg
+# ---- 67 Golem
+say 067-golem
+debug place Golem @8,5
+until body golem:0 10
+cam first 0 12 60
+wait 0.4
+film start 067-golem/1-run 20
+debug act run @8,8
+until anim Golem Run 3
+wait 0.45
+film stop
+until settled 20
+expect body golem:0
+wait 0.6
+shot 067-golem/2-idle-1.jpg
+wait 1.33333
+shot 067-golem/2-idle-2.jpg
+wait 1.33333
+shot 067-golem/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 067-golem/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 12 60
+film start 067-golem/4-zap 9
+wait 0.12
+debug act zap
+until anim Golem Zap 3
+wait 1
+film stop
+debug place Golem @8,9
+until body golem:0 10
+cam first 0 14 70
+wait 0.6
+film start 067-golem/5-attack 9
+wait 0.12
+debug act attack
+until anim Golem Attack 3
+wait 0.95
+film stop
+debug place Golem @8,8
+until body golem:0 10
+cam first 0 12 60
+wait 0.6
+debug act die
+wait 0.18
+shot 067-golem/6-die-1.jpg
+wait 0.5
+shot 067-golem/6-die-2.jpg
+# ---- 68 Imp
+say 068-imp
+debug place Imp @8,9
+until body imp:0 10
+cam first 0 18 60
+until settled 20
+expect body imp:0
+wait 0.6
+shot 068-imp/2-idle-1.jpg
+wait 1.8
+shot 068-imp/2-idle-2.jpg
+wait 1.8
+shot 068-imp/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 068-imp/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+# ---- 69 Dwarf King's undead
+say 069-dwarf-king-s-undead
+debug place DwarfKing$DKGhoul @8,6 sprite=UndeadSprite
+until body undead:0 10
+cam first 0 18 60
+wait 0.4
+film start 069-dwarf-king-s-undead/1-run 20
+debug act run @8,9
+until anim DKGhoul Run 3
+wait 0.45
+film stop
+until settled 20
+expect body undead:0
+wait 0.6
+shot 069-dwarf-king-s-undead/2-idle-1.jpg
+wait 1.33333
+shot 069-dwarf-king-s-undead/2-idle-2.jpg
+wait 1.33333
+shot 069-dwarf-king-s-undead/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 069-dwarf-king-s-undead/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place DwarfKing$DKGhoul @8,10 sprite=UndeadSprite
+until body undead:0 10
+cam first 0 24 80
+wait 0.6
+film start 069-dwarf-king-s-undead/5-attack 9
+wait 0.12
+debug act attack
+until anim DKGhoul Attack 3
+wait 0.95
+film stop
+debug place DwarfKing$DKGhoul @8,9 sprite=UndeadSprite
+until body undead:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 069-dwarf-king-s-undead/6-die-1.jpg
+wait 0.5
+shot 069-dwarf-king-s-undead/6-die-2.jpg
+# ---- 70 King of Dwarves
+say 070-king-of-dwarves
+debug place DwarfKing @8,6
+until body king:0 10
+cam first 0 18 60
+wait 0.4
+film start 070-king-of-dwarves/1-run 20
+debug act run @8,9
+until anim DwarfKing Run 3
+wait 0.45
+film stop
+until settled 20
+expect body king:0
+wait 0.6
+shot 070-king-of-dwarves/2-idle-1.jpg
+wait 1.16667
+shot 070-king-of-dwarves/2-idle-2.jpg
+wait 1.16667
+shot 070-king-of-dwarves/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 070-king-of-dwarves/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place DwarfKing @8,10
+until body king:0 10
+cam first 0 24 80
+wait 0.6
+film start 070-king-of-dwarves/5-attack 9
+wait 0.12
+debug act attack
+until anim DwarfKing Attack 3
+wait 0.95
+film stop
+debug place DwarfKing @8,9
+until body king:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 070-king-of-dwarves/6-die-1.jpg
+wait 0.5
+shot 070-king-of-dwarves/6-die-2.jpg
+# ---- 71 Ripper demon
+say 071-ripper-demon
+debug place RipperDemon @8,6
+until body ripper:0 10
+cam first 0 18 60
+wait 0.4
+film start 071-ripper-demon/1-run 20
+debug act run @8,9
+until anim RipperDemon Run 3
+wait 0.45
+film stop
+until settled 20
+expect body ripper:0
+wait 0.6
+shot 071-ripper-demon/2-idle-1.jpg
+wait 1.06667
+shot 071-ripper-demon/2-idle-2.jpg
+wait 1.06667
+shot 071-ripper-demon/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 071-ripper-demon/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place RipperDemon @8,10
+until body ripper:0 10
+wait 0.5
+cam first 0 24 80
+film start 071-ripper-demon/4-stab 9
+wait 0.12
+debug act play stab
+until anim RipperDemon Other 3
+wait 1
+film stop
+debug place RipperDemon @8,7
+until body ripper:0 10
+wait 0.5
+cam first 0 18 60
+film start 071-ripper-demon/4-crouch 9
+wait 0.12
+debug act call leapPrep hero
+until anim RipperDemon Other 3
+wait 1.5
+film stop
+cam first 0 18 60
+film start 071-ripper-demon/4-leap 9
+wait 0.12
+debug act leap @8,10
+until anim RipperDemon Other 3
+wait 1
+film stop
+debug place RipperDemon @8,10
+until body ripper:0 10
+cam first 0 24 80
+wait 0.6
+film start 071-ripper-demon/5-attack 9
+wait 0.12
+debug act attack
+until anim RipperDemon Attack|Other 3
+wait 0.95
+film stop
+debug place RipperDemon @8,9
+until body ripper:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 071-ripper-demon/6-die-1.jpg
+wait 0.5
+shot 071-ripper-demon/6-die-2.jpg
+# ---- 72 Demon spawner
+say 072-demon-spawner
+debug place DemonSpawner @8,9
+until body spawner:0 10
+cam first 0 18 60
+until settled 20
+expect body spawner:0
+wait 0.6
+shot 072-demon-spawner/2-idle-1.jpg
+wait 1.33333
+shot 072-demon-spawner/2-idle-2.jpg
+wait 1.33333
+shot 072-demon-spawner/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 072-demon-spawner/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place DemonSpawner @8,10
+until body spawner:0 10
+cam first 0 24 80
+wait 0.6
+film start 072-demon-spawner/5-attack 9
+wait 0.12
+debug act attack
+until anim DemonSpawner Attack 3
+wait 0.95
+film stop
+debug place DemonSpawner @8,9
+until body spawner:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 072-demon-spawner/6-die-1.jpg
+wait 0.5
+shot 072-demon-spawner/6-die-2.jpg
+# ---- 73 Succubus
+say 073-succubus
+debug place Succubus @8,6
+until body succubus:0 10
+cam first 0 18 60
+wait 0.4
+film start 073-succubus/1-run 20
+debug act run @8,9
+until anim Succubus Run 3
+wait 0.45
+film stop
+until settled 20
+expect body succubus:0
+wait 0.6
+shot 073-succubus/2-idle-1.jpg
+wait 1.66667
+shot 073-succubus/2-idle-2.jpg
+wait 1.66667
+shot 073-succubus/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 073-succubus/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Succubus @8,10
+until body succubus:0 10
+cam first 0 24 80
+wait 0.6
+film start 073-succubus/5-attack 9
+wait 0.12
+debug act attack
+until anim Succubus Attack 3
+wait 0.95
+film stop
+debug place Succubus @8,9
+until body succubus:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 073-succubus/6-die-1.jpg
+wait 0.5
+shot 073-succubus/6-die-2.jpg
+# ---- 74 Evil eye
+say 074-evil-eye
+debug place Eye @8,6
+until body eye:0 10
+cam first 0 8 60
+wait 0.4
+film start 074-evil-eye/1-run 20
+debug act run @8,9
+until anim Eye Run 3
+wait 0.45
+film stop
+until settled 20
+expect body eye:0
+wait 0.6
+shot 074-evil-eye/2-idle-1.jpg
+wait 1.5
+shot 074-evil-eye/2-idle-2.jpg
+wait 1.5
+shot 074-evil-eye/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 074-evil-eye/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 8 60
+film start 074-evil-eye/4-charge 9
+wait 0.12
+debug act call charge hero
+until anim Eye Other 3
+wait 2.4
+film stop
+cam first 0 8 60
+film start 074-evil-eye/4-gaze 9
+wait 0.12
+debug act zap
+until anim Eye Zap 3
+wait 1.1
+film stop
+debug place Eye @8,9
+until body eye:0 10
+cam first 0 24 80
+wait 0.6
+film start 074-evil-eye/5-attack 9
+wait 0.12
+debug act attack
+until anim Eye Attack 3
+wait 0.95
+film stop
+debug place Eye @8,9
+until body eye:0 10
+cam first 0 8 60
+wait 0.6
+debug act die
+wait 0.18
+shot 074-evil-eye/6-die-1.jpg
+wait 0.5
+shot 074-evil-eye/6-die-2.jpg
+# ---- 75 Scorpio
+say 075-scorpio
+debug place Scorpio @8,6
+until body scorpio:0 10
+cam first 0 18 60
+wait 0.4
+film start 075-scorpio/1-run 20
+debug act run @8,9
+until anim Scorpio Run 3
+wait 0.45
+film stop
+until settled 20
+expect body scorpio:0
+wait 0.6
+shot 075-scorpio/2-idle-1.jpg
+wait 1.16667
+shot 075-scorpio/2-idle-2.jpg
+wait 1.16667
+shot 075-scorpio/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 075-scorpio/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Scorpio @8,8
+until body scorpio:0 10
+wait 0.5
+cam first 0 18 60
+film start 075-scorpio/4-shoot 9
+wait 0.12
+debug act attack
+until anim Scorpio Zap 3
+wait 1.1
+film stop
+debug place Scorpio @8,10
+until body scorpio:0 10
+cam first 0 24 80
+wait 0.6
+film start 075-scorpio/5-attack 9
+wait 0.12
+debug act attack
+until anim Scorpio Attack 3
+wait 0.95
+film stop
+debug place Scorpio @8,9
+until body scorpio:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 075-scorpio/6-die-1.jpg
+wait 0.5
+shot 075-scorpio/6-die-2.jpg
+# ---- 76 Acidic scorpio
+say 076-acidic-scorpio
+debug place Acidic @8,6
+until body scorpio:1 10
+cam first 0 18 60
+wait 0.4
+film start 076-acidic-scorpio/1-run 20
+debug act run @8,9
+until anim Acidic Run 3
+wait 0.45
+film stop
+until settled 20
+expect body scorpio:1
+wait 0.6
+shot 076-acidic-scorpio/2-idle-1.jpg
+wait 1.16667
+shot 076-acidic-scorpio/2-idle-2.jpg
+wait 1.16667
+shot 076-acidic-scorpio/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 076-acidic-scorpio/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Acidic @8,8
+until body scorpio:1 10
+wait 0.5
+cam first 0 18 60
+film start 076-acidic-scorpio/4-shoot 9
+wait 0.12
+debug act attack
+until anim Acidic Zap 3
+wait 1.1
+film stop
+debug place Acidic @8,10
+until body scorpio:1 10
+cam first 0 24 80
+wait 0.6
+film start 076-acidic-scorpio/5-attack 9
+wait 0.12
+debug act attack
+until anim Acidic Attack 3
+wait 0.95
+film stop
+debug place Acidic @8,9
+until body scorpio:1 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 076-acidic-scorpio/6-die-1.jpg
+wait 0.5
+shot 076-acidic-scorpio/6-die-2.jpg
+# ---- 77 Yog-Dzewa
+say 077-yog-dzewa
+debug place YogDzewa @8,8
+until body yog:0 10
+cam first 0 8 75
+until settled 20
+expect body yog:0
+wait 0.6
+shot 077-yog-dzewa/2-idle-1.jpg
+wait 1.66667
+shot 077-yog-dzewa/2-idle-2.jpg
+wait 1.66667
+shot 077-yog-dzewa/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 60
+wait 0.3
+shot 077-yog-dzewa/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place YogDzewa @8,9
+until body yog:0 10
+cam first 0 10 80
+wait 0.6
+film start 077-yog-dzewa/5-attack 9
+wait 0.12
+debug act attack
+until anim YogDzewa Attack 3
+wait 0.95
+film stop
+debug place YogDzewa @8,8
+until body yog:0 10
+cam first 0 8 75
+wait 0.6
+debug act die
+wait 0.18
+shot 077-yog-dzewa/6-die-1.jpg
+wait 0.5
+shot 077-yog-dzewa/6-die-2.jpg
+# ---- 78 Yog's larva
+say 078-yog-s-larva
+debug place YogDzewa$Larva @8,6
+until body larva:0 10
+cam first 0 18 60
+wait 0.4
+film start 078-yog-s-larva/1-run 20
+debug act run @8,9
+until anim Larva Run 3
+wait 0.45
+film stop
+until settled 20
+expect body larva:0
+wait 0.6
+shot 078-yog-s-larva/2-idle-1.jpg
+wait 1.4
+shot 078-yog-s-larva/2-idle-2.jpg
+wait 1.4
+shot 078-yog-s-larva/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 078-yog-s-larva/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place YogDzewa$Larva @8,10
+until body larva:0 10
+cam first 0 24 80
+wait 0.6
+film start 078-yog-s-larva/5-attack 9
+wait 0.12
+debug act attack
+until anim Larva Attack 3
+wait 0.95
+film stop
+debug place YogDzewa$Larva @8,9
+until body larva:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 078-yog-s-larva/6-die-1.jpg
+wait 0.5
+shot 078-yog-s-larva/6-die-2.jpg

@@ -36,7 +36,7 @@ public sealed class ActionGate {
 	}
 
 	/// True when an action that takes a turn may be sent now.
-	public bool Open(InteractionWorld w) => w.InGame && w.Alive && !w.WindowOpen && w.Ready && !waiting;
+	public bool Open(InteractionWorld w, bool walking = false) => w.InGame && w.Alive && (!w.WindowOpen || walking && w.MayWalk) && w.Ready && !waiting;
 
 	/// True when the game is doing something that a player may want to stop: walking a path, resting, searching.
 	/// Right after an action it answers no, so that a double click does not stop what the first click started.

@@ -17,7 +17,9 @@ sealed class InteractionVisuals {
 	readonly MeshRenderer marksRenderer;
 	/// Above every panel, for a ray that ends on one: it lies before the panel then.
 	const int OnPanels = UI.UiSystem.QMarks;
-	readonly Material solid, hidden, shade, onPanel;
+	readonly Material solid, hidden, shade, onPanel, through;
+	/// A body near the player fades; the rays show through it.
+	public bool Through;
 	readonly LineRenderer[] beams = new LineRenderer[2];
 	readonly LineRenderer arc;
 	readonly Mark[] beamTint = new Mark[2];
@@ -38,6 +40,9 @@ sealed class InteractionVisuals {
 		hidden.SetFloat("_Strength", 0.3f);
 		onPanel = Materials.Create("SPDVR/InteractionOverlay", "Ray to a panel");
 		onPanel.renderQueue = OnPanels;
+		through = Materials.Create("SPDVR/InteractionOverlay", "Ray through a fading body");
+		through.SetFloat("_ZTest", (float)CompareFunction.Always);
+		through.renderQueue = OnPanels;
 		shade = Materials.Create("SPDVR/InteractionShade", "View shade");
 
 		marks = new Mesh { name = "Cell marks", hideFlags = HideFlags.DontSave };
@@ -104,7 +109,7 @@ sealed class InteractionVisuals {
 
 	public void Dispose() {
 		foreach (var o in owned) Kill(o);
-		Kill(marks); Kill(sphere); Kill(solid); Kill(onPanel); Kill(hidden); Kill(shade);
+		Kill(marks); Kill(sphere); Kill(solid); Kill(onPanel); Kill(through); Kill(hidden); Kill(shade);
 	}
 	static void Kill(Object o) {
 		if (o == null) return;
@@ -207,7 +212,7 @@ sealed class InteractionVisuals {
 		var l = beams[(int)hand];
 		if (l.enabled != on) l.enabled = on;
 		if (!on) return;
-		var m = toPanel ? onPanel : solid;
+		var m = toPanel ? onPanel : Through ? through : solid;
 		if (l.sharedMaterial != m) l.sharedMaterial = m;
 		if (beamTint[(int)hand] != tint) { // while a cell is asked for, the ray has the colour of its mark
 			beamTint[(int)hand] = tint;
@@ -224,6 +229,8 @@ sealed class InteractionVisuals {
 		bool on = v.Aiming && w.Valid(v.AimStop);
 		if (arc.enabled != on) arc.enabled = on;
 		if (!on) return;
+		var m = Through ? through : solid;
+		if (arc.sharedMaterial != m) arc.sharedMaterial = m;
 		Vector3 end = pose.RootToWorld(w.Ground(v.AimStop) + new Vector3(0, w.CharAt(v.AimStop) >= 0 ? 0.45f : 0.05f, 0));
 		float rise = v.AimArc ? (end - hand).magnitude * 0.12f : 0;
 		for (int i = 0; i < ArcPoints; i++) {

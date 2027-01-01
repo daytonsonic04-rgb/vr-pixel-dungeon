@@ -18,8 +18,12 @@ public interface IVrUi {
 	bool Blocks(Hand hand);
 	/// The hand's thumbstick scrolls a panel: no stepping, turning or zooming with it.
 	bool UsesStick(Hand hand);
+	/// Outside the dungeon, where nothing but menus is: turns the player by so many degrees to the right.
+	void TurnInMenu(float degrees);
 	/// A game window, the settings, the keyboard or a menu scene is open: no action in the dungeon makes sense.
 	bool Modal { get; }
+	/// What is open is only the game's menu or the settings: the hero may walk all the same.
+	bool MayWalk { get; }
 	/// The floor has just been entered and is still being built behind black.
 	bool Dark { get; }
 	/// Length of the pointing ray up to a panel in metres, or a negative number when it meets none.
@@ -36,14 +40,14 @@ public interface IVrUi {
 	void OpenControls();
 	/// Called when the button for the hero's own cell is pressed. While nobody sets it the UI clicks the cell itself.
 	System.Action SelfPressed { set; }
+	/// Called with its cell when a direction icon is pressed: the same as a click on that cell of the map. While nobody sets
+	/// it the UI clicks the cell itself.
+	System.Action<int> CellPressed { set; }
 	/// Called when a Recentre button is pressed, for the viewpoint. The UI places its own panels itself.
 	System.Action RecentrePressed { set; }
 	/// Puts the panels in front of where the player looks now.
 	void Recentre();
 
-	/// The UI opens the quickslot wheel with the off hand's grip and carries out the choice. Set it to false to run a
-	/// Rig.Interaction.QuickWheel elsewhere, and offer that one with Ctx.Provide: the UI then only draws it.
-	bool HandlesWheel { get; set; }
 	bool WheelOpen { get; }
 
 	VrSettings Settings { get; }

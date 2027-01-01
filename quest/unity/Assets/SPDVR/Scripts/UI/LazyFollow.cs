@@ -26,6 +26,9 @@ public sealed class LazyFollow {
 		Moving = false; placed = true;
 	}
 
+	/// Turned at once, as by a stick.
+	public void Turn(float degrees) { if (placed) { Yaw = Wrap(Yaw + degrees); Moving = false; waited = 0; yawSpeed = 0; } }
+
 	/// Forgets the place; the next Update snaps.
 	public void Clear() { placed = false; }
 

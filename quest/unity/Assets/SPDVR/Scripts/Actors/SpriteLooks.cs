@@ -16,6 +16,8 @@ public enum Stance : byte {
 	Flat,
 	/// Has no direction: slowly keeps its broad side towards the viewer.
 	Turn,
+	/// A body with a true front on every side: turns freely, looks where it walks or strikes, else at the player.
+	Watch,
 	/// Architecture and furniture: square to the grid, picks the side nearest to the viewer once.
 	Fixed
 }
@@ -27,16 +29,32 @@ public struct CharLook {
 	public float Gaze;
 	/// Size in first person relative to the drawn size (16 px = 1 cell = 2 m, which makes rats as big as people).
 	public float Scale;
+	/// The same on the tabletop, where everything is as big as it was drawn; see the end of SpriteLooks.Char.
+	public float Tabletop;
 	/// Height of the frame's lower edge above the floor in cells, on top of the hovering of flying creatures.
 	public float Lift;
 	/// 0..1: how much of the colour ignores the light, for fire, crystals and spirits.
 	public float Glow;
 	/// The sprite was drawn looking left.
 	public bool FacesLeft;
+	/// How far the front of a 3D body is from its middle, in px; 0 = not told. In first person a big one keeps back a little, so that
+	/// the player sees more of it than a wall, and its arms have room to strike.
+	public float Front;
+	/// How far its blow goes at the height of the player's eyes, in px from its middle, if that is further than the next cell; 0 = not that far.
+	/// In first person it draws back while it strikes, so that the blow ends before the eyes and does not go through them.
+	public float Blow;
+	/// How far it draws back at most, in cells; beyond that it strikes shorter, as with a wall behind it. A giant must stay one. 0 = no limit.
+	public float Retreat;
 	/// No contact shadow (as in 2D).
 	public bool NoShadow;
 	/// Looks like a chest; must be posed exactly like one (see ItemLook), or mimics would give themselves away.
 	public bool Chest;
+	/// How its 3D body moves, null: shown frame by frame as in 2D. RestX, RestY: upper left corner of the frame on the sheet whose body is moved.
+	public Moves Moves;
+	public int RestX, RestY;
+	/// For what wears an armour only while the game says so (CharView.EarthArmour); null: always the same. Extrude.Solid is the body in its armour, Bare
+	/// the same without it, with the same moving parts; Shards the armour alone, in the pieces that fall off when it is lost.
+	public Solid Bare, Shards;
 }
 
 public enum ItemClass : byte { Small, Blade, Armor, Paper, Container, Tomb, Bones }
@@ -76,7 +94,7 @@ public static class SpriteLooks {
 			case "crab": l.Stance = Stance.Front; l.Gaze = 90; l.Scale = 0.85f; l.Extrude.Back = BackFill.None; break;
 			case "scorpio": l.Stance = Stance.Front; l.Gaze = 90; l.Extrude.Back = BackFill.All; break;
 			case "sheep": l.FacesLeft = true; l.Scale = 0.9f; l.Gaze = 35; l.Extrude.Back = BackFill.None; break;
-			case "slime": case "goo": l.Gaze = 20; l.Extrude.Back = BackFill.None; if (key == "slime") l.Scale = 0.85f; l.Extrude.MaxHalf = 8; l.Extrude.DepthScale = 1; break;
+			case "slime": case "goo": l.Gaze = 20; l.Extrude.Back = BackFill.None; if (key == "slime") l.Scale = 0.7f; else { l.Scale = 1.25f; l.Front = 9; } l.Extrude.MaxHalf = 8; l.Extrude.DepthScale = 1; break;
 
 			// ---- things that fly
 			case "bat": Fly(ref l, 0.4f, 0.8f, 90, BackFill.All); break;
@@ -92,7 +110,7 @@ public static class SpriteLooks {
 			case "eye": Fly(ref l, 0.2f, 1, 65, BackFill.All); break;
 			case "ghost": case "wraith": Fly(ref l, 0.12f, 1, 60, BackFill.All); l.Glow = key == "ghost" ? 0.4f : 0.1f; break;
 			case "elemental": Fly(ref l, 0.2f, 0.9f, 80, BackFill.All); l.Glow = 0.8f; break;
-			case "vault_boss_elemental": Fly(ref l, 0.1f, 1, 90, BackFill.All); l.Glow = 0.8f; break;
+			case "vault_boss_elemental": Fly(ref l, 0.1f, 1.75f, 90, BackFill.All); l.Glow = 0.8f; l.Front = 11; break;
 			case "crystal_wisp": Fly(ref l, 0.25f, 0.85f, 90, BackFill.None); l.Glow = 0.85f; break;
 			case "spawner":
 				l = new CharLook { Extrude = Body(BackFill.None, false, 1, 8), Stance = Stance.Turn, Gaze = 90, Scale = 1.1f, Lift = 0.12f, Glow = 0.25f };
@@ -147,6 +165,40 @@ public static class SpriteLooks {
 				if (fx >= 3 * 16) { l.Stance = Stance.Front; l.Gaze = 90; } // awake: turns to its victim
 				break;
 			case "amulet": l = Furniture(2); l.Extrude.Profile = ExtrudeProfile.Round; break;
+		}
+		float drawn = l.Scale;
+		Solids.Apply(key, fx, fy, ref l);
+		// a body that was built bigger than its picture and is shown smaller for it (the snake, the piranha) is so here too; only DM-300 is bigger than drawn
+		l.Tabletop = key == "dm300" ? l.Scale : Math.Min(1, l.Scale / drawn);
+		l.RestY = fy;
+		switch (key) { // measured on the posed bodies
+			case "dm200": l.Blow = fy / 18 == 1 ? 25.5f : 23; break;
+			case "dm300": l.Blow = 33; l.Retreat = 0.55f; break; // the drills end 0.3 cells before the eyes
+			case "goo": l.Blow = 19; break;
+			case "gnoll_geomancer": l.Front = 12; break; // its hat
+			case "vault_boss_elemental": l.Blow = 26; if (fy / fh == 1) l.Front = 13; break; // it lunges with its whole body, which is to be seen then; the icicles
+			case "golem": l.Blow = 21; break;
+			case "yog": l.Front = 6; l.Blow = 15; break; // its pupil stands out
+			case "yog_fists": l.Front = 6.5f; l.Blow = 28; break; // the fingers, when it shoots
+			case "fungal_core": l.Front = 13; l.Blow = 18.5f; break;
+			case "fungal_sentry": l.Front = 11; break; // its cap bends over the player
+			case "ripper": l.Blow = 21.5f; break;
+			case "scorpio": l.Blow = 24; break;
+			case "spawner": l.Blow = 19; break;
+			case "eye": l.Blow = 20; break;
+			case "king": l.Blow = 25.5f; break;
+			case "warlock": l.Blow = 18; break;
+			case "rot_lasher": l.Blow = 17; break;
+			case "crab": l.Blow = fy / 16 < 2 ? 20 : 21.5f; break;
+			case "bat": case "spirit_hawk": l.Blow = 19; break;
+			case "bee": case "piranha": l.Blow = 23; break;
+			case "brute": case "monk": l.Blow = 16; break;
+			case "elemental": l.Blow = 19; break; // its crown of flames
+			case "guard": case "tengu": case "gnoll": case "gnoll_sapper": l.Blow = 15.5f; break;
+			case "guardian": l.Blow = 16.5f; break;
+			case "dm100": case "shaman": case "gnoll_guard": l.Blow = 14.5f; break;
+			case "ghoul": case "skeleton": case "swarm": case "undead": l.Blow = 11; break; // it reaches the next cell with its arms alone
+			case "statue": l.Blow = 14.5f; if (fx < l.RestX) l.RestY -= fh; break; // the last pictures of two of its suits are in the next row
 		}
 		return l;
 	}

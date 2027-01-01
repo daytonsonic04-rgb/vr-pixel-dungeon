@@ -10,10 +10,10 @@
 | wait | pass a turn; held = rest until interrupted | A tap (press and release together) | 5 |
 | rest | rest until healed | Y | 5 |
 | wait_or_pickup | pick up, or wait | A with a heap underfoot, optional | 5 or 12 |
-| examine | toggle examine; held or pressed again = search | right stick click; A hold for search | 5 |
+| examine | toggle examine; held or pressed again = search | right grip; A hold for search | 5 |
 | inventory | open the bag; held = quick bag | X tap or hold | 5 |
 | inventory_selector, quickslot_selector | radial menus | not sent (gap A6) | |
-| quickslot_1, quickslot_2, quickslot_3, quickslot_4, quickslot_5, quickslot_6 | use a slot | left grip wheel | 10 |
+| quickslot_1, quickslot_2, quickslot_3, quickslot_4, quickslot_5, quickslot_6 | use a slot | right stick pressed in, hot bar | 10 |
 | bag_1, bag_2, bag_3, bag_4, bag_5 | switch bag | click the tab | 3 |
 | tag_attack, tag_action, tag_loot, tag_resume, cycle | HUD tags | click the tag | 3 or 5 |
 | hero_info, journal | open windows | click on the wrist | 3 or 5 |

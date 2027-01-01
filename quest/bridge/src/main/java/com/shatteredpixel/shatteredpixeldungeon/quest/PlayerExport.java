@@ -19,12 +19,15 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.QuestBuffs;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Belongings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.QuestWands;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.QuestScenes;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
+import com.shatteredpixel.shatteredpixeldungeon.ui.QuestUi;
 import com.watabou.gltextures.SmartTexture;
 import com.watabou.gltextures.TextureCache;
+import com.watabou.noosa.BitmapText;
 import com.watabou.noosa.Image;
 import com.watabou.utils.RectF;
 
@@ -84,7 +87,7 @@ class PlayerExport {
 		now.i32( hero.STR() ).i32( Dungeon.gold ).i32( Dungeon.energy ).i32( Dungeon.depth ).i32( hero.pos );
 		now.bool( hero.ready ).bool( hero.resting ).u8( hero.heroClass.ordinal() );
 		now.f32( QuestBuffs.hunger( hero.buff( Hunger.class ) ) ).i32( hero.viewDistance );
-		item( b.weapon() );
+		item( QuestWands.held( listener(), hero ) );
 		item( b.secondWep() );
 		item( b.armor() );
 		item( b.artifact() != null ? b.artifact() : b.misc() != null ? b.misc() : b.ring() );
@@ -96,6 +99,13 @@ class PlayerExport {
 			frame( item );
 			now.i32( item == null ? 0 : item.quantity() );
 			now.bool( item != null && item.quantity() > 0 && (!b.lostInventory() || item.keptThroughLostInventory()) );
+			//the same that is drawn on it in the bar
+			text( item == null ? null : QuestUi.slotStatus( i ) );
+			text( item == null ? null : QuestUi.slotLevel( i ) );
+			Image icon = item == null ? null : QuestUi.slotIcon( i );
+			RectF f = icon == null || icon.texture == null ? null : icon.frame();
+			if (f == null) now.i32( -1 ).i16( 0 ).i16( 0 ).i16( 0 ).i16( 0 );
+			else VisualExport.frame( now, textures.id( icon.texture ), f, icon.texture.width, icon.texture.height );
 			now.str( item == null ? "" : item.title() );
 		}
 
@@ -127,6 +137,12 @@ class PlayerExport {
 		now.bool( item != null );
 		frame( item );
 		now.str( item == null ? "" : item.title() );
+	}
+
+	private void text( BitmapText t ) {
+		String s = t == null ? null : t.text();
+		now.str( s == null ? "" : s );
+		now.i32( t == null ? -1 : 0xFF000000 | mul( t.rm + t.ra ) << 16 | mul( t.gm + t.ga ) << 8 | mul( t.bm + t.ba ) );
 	}
 
 	private void frame( Item item ) {

@@ -1,0 +1,758 @@
+# Characters 1 to 13, each placed in the real game and photographed. Written by quest/tools/creatures.py; change that, not this.
+# FAILS IF: a character does not appear with the right row of its sheet and a 3D body of its own, does not do what it is told (attack,
+# spell, run), the host refuses a command, or an error is logged.
+# LOOK, wrong is: pink, black, holes, parts missing or apart, sunk or floating (but flyers); its front not towards the player; the
+# three idle pictures the same though its pixel sprite moves, or more movement than the sprite has; an attack that does not reach out
+# or jumps between pictures; feet that slide on the run; a body that is gone at once when it dies; colours unlike the original.
+# For wards, lotus, crystal spire and sentry the idle pictures must be the SAME: they stand still.
+hands on
+hand right 0.25 1.15 0.35
+hand left -0.25 1.15 0.35
+limit 600
+bare on
+until ui 60
+debug newgame WARRIOR AAA-AAA-AAA
+wait 1
+until ingame 60
+until settled 60
+debug goto 4
+until depth 4 90
+until ingame 60
+until settled 60
+until shown 30
+debug stage
+wait 0.5
+until settled 60
+# ---- 7 Rat
+say 007-rat
+debug place Rat @8,6
+until body rat:0 10
+cam first 0 18 60
+wait 0.4
+film start 007-rat/1-run 20
+debug act run @8,9
+until anim Rat Run 3
+wait 0.45
+film stop
+until settled 20
+expect body rat:0
+wait 0.6
+shot 007-rat/2-idle-1.jpg
+wait 1.33333
+shot 007-rat/2-idle-2.jpg
+wait 1.33333
+shot 007-rat/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 007-rat/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Rat @8,10
+until body rat:0 10
+cam first 0 24 80
+wait 0.6
+film start 007-rat/5-attack 9
+wait 0.12
+debug act attack
+until anim Rat Attack 3
+wait 0.95
+film stop
+debug place Rat @8,9
+until body rat:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 007-rat/6-die-1.jpg
+wait 0.5
+shot 007-rat/6-die-2.jpg
+# ---- 8 Albino rat
+say 008-albino-rat
+debug place Albino @8,6
+until body rat:1 10
+cam first 0 18 60
+wait 0.4
+film start 008-albino-rat/1-run 20
+debug act run @8,9
+until anim Albino Run 3
+wait 0.45
+film stop
+until settled 20
+expect body rat:1
+wait 0.6
+shot 008-albino-rat/2-idle-1.jpg
+wait 1.33333
+shot 008-albino-rat/2-idle-2.jpg
+wait 1.33333
+shot 008-albino-rat/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 008-albino-rat/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Albino @8,10
+until body rat:1 10
+cam first 0 24 80
+wait 0.6
+film start 008-albino-rat/5-attack 9
+wait 0.12
+debug act attack
+until anim Albino Attack 3
+wait 0.95
+film stop
+debug place Albino @8,9
+until body rat:1 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 008-albino-rat/6-die-1.jpg
+wait 0.5
+shot 008-albino-rat/6-die-2.jpg
+# ---- 9 Fetid rat
+say 009-fetid-rat
+debug place FetidRat @8,6
+until body rat:2 10
+cam first 0 18 60
+wait 0.4
+film start 009-fetid-rat/1-run 20
+debug act run @8,9
+until anim FetidRat Run 3
+wait 0.45
+film stop
+until settled 20
+expect body rat:2
+wait 0.6
+shot 009-fetid-rat/2-idle-1.jpg
+wait 1.33333
+shot 009-fetid-rat/2-idle-2.jpg
+wait 1.33333
+shot 009-fetid-rat/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 009-fetid-rat/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place FetidRat @8,10
+until body rat:2 10
+cam first 0 24 80
+wait 0.6
+film start 009-fetid-rat/5-attack 9
+wait 0.12
+debug act attack
+until anim FetidRat Attack 3
+wait 0.95
+film stop
+debug place FetidRat @8,9
+until body rat:2 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 009-fetid-rat/6-die-1.jpg
+wait 0.5
+shot 009-fetid-rat/6-die-2.jpg
+# ---- 10 Rat King
+say 010-rat-king
+debug place RatKing @8,9
+until body ratking:0 10
+cam first 0 18 60
+until settled 20
+expect body ratking:0
+wait 0.6
+shot 010-rat-king/2-idle-1.jpg
+wait 1.33333
+shot 010-rat-king/2-idle-2.jpg
+wait 1.33333
+shot 010-rat-king/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 010-rat-king/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place RatKing @8,10
+until body ratking:0 10
+cam first 0 24 80
+wait 0.6
+film start 010-rat-king/5-attack 9
+wait 0.12
+debug act attack
+until anim RatKing Attack 3
+wait 0.95
+film stop
+# ---- 11 Snake
+say 011-snake
+debug place Snake @8,6
+until body snake:0 10
+cam first 0 18 60
+wait 0.4
+film start 011-snake/1-run 20
+debug act run @8,9
+until anim Snake Run 3
+wait 0.45
+film stop
+until settled 20
+expect body snake:0
+wait 0.6
+shot 011-snake/2-idle-1.jpg
+wait 1
+shot 011-snake/2-idle-2.jpg
+wait 1
+shot 011-snake/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 011-snake/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Snake @8,10
+until body snake:0 10
+cam first 0 24 80
+wait 0.6
+film start 011-snake/5-attack 9
+wait 0.12
+debug act attack
+until anim Snake Attack 3
+wait 0.95
+film stop
+debug place Snake @8,9
+until body snake:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 011-snake/6-die-1.jpg
+wait 0.5
+shot 011-snake/6-die-2.jpg
+# ---- 12 Gnoll scout
+say 012-gnoll-scout
+debug place Gnoll @8,6
+until body gnoll:0 10
+cam first 0 18 60
+wait 0.4
+film start 012-gnoll-scout/1-run 20
+debug act run @8,9
+until anim Gnoll Run 3
+wait 0.45
+film stop
+until settled 20
+expect body gnoll:0
+wait 0.6
+shot 012-gnoll-scout/2-idle-1.jpg
+wait 1.33333
+shot 012-gnoll-scout/2-idle-2.jpg
+wait 1.33333
+shot 012-gnoll-scout/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 012-gnoll-scout/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Gnoll @8,10
+until body gnoll:0 10
+cam first 0 24 80
+wait 0.6
+film start 012-gnoll-scout/5-attack 9
+wait 0.12
+debug act attack
+until anim Gnoll Attack 3
+wait 0.95
+film stop
+debug place Gnoll @8,9
+until body gnoll:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 012-gnoll-scout/6-die-1.jpg
+wait 0.5
+shot 012-gnoll-scout/6-die-2.jpg
+# ---- 13 Gnoll exile
+say 013-gnoll-exile
+debug place GnollExile @8,6
+until body gnoll:1 10
+cam first 0 18 60
+wait 0.4
+film start 013-gnoll-exile/1-run 20
+debug act run @8,9
+until anim GnollExile Run 3
+wait 0.45
+film stop
+until settled 20
+expect body gnoll:1
+wait 0.6
+shot 013-gnoll-exile/2-idle-1.jpg
+wait 1.33333
+shot 013-gnoll-exile/2-idle-2.jpg
+wait 1.33333
+shot 013-gnoll-exile/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 013-gnoll-exile/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place GnollExile @8,10
+until body gnoll:1 10
+cam first 0 24 80
+wait 0.6
+film start 013-gnoll-exile/5-attack 9
+wait 0.12
+debug act attack
+until anim GnollExile Attack 3
+wait 0.95
+film stop
+debug place GnollExile @8,9
+until body gnoll:1 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 013-gnoll-exile/6-die-1.jpg
+wait 0.5
+shot 013-gnoll-exile/6-die-2.jpg
+# ---- 1 Warrior: seen from outside
+say 001-warrior/
+debug stage
+wait 0.5
+mode diorama
+wait 1.4
+until body warrior:1 10
+cam cell 9.9 9.5 1.1 -128 16 60
+debug act hero attack
+wait 1.2
+shot 001-warrior/2-idle-1.jpg
+wait 1.5
+shot 001-warrior/2-idle-2.jpg
+wait 1.5
+shot 001-warrior/2-idle-3.jpg
+cam cell 6.1 12.5 1.1 52 16 60
+shot 001-warrior/2-other-side.jpg
+cam cell 10.2 9.2 2 -129 27 45
+wait 0.3
+shot 001-warrior/3-top-1.jpg
+cam cell 5.8 12.8 2 51 27 45
+shot 001-warrior/3-top-2.jpg
+cam cell 10 14.5 1.6 -5 22 60
+film start 001-warrior/1-run 20
+cell 11 11
+until anim Hero Run 3
+until at 11 11 10
+film stop
+debug place Rat @8,10
+until body rat:0 10
+cam cell 9.9 9.5 1.1 -128 16 60
+wait 0.8
+film start 001-warrior/5-attack 9
+wait 0.12
+debug act hero attack
+until anim Hero Attack 3
+wait 0.9
+film stop
+film start 001-warrior/4-zap 9
+wait 0.12
+debug act hero zap
+until anim Hero Zap 3
+wait 1
+film stop
+debug act hero idle
+film start 001-warrior/4-operate 9
+wait 0.12
+debug act hero operate
+until anim Hero Operate 3
+wait 1
+film stop
+debug act hero idle
+film start 001-warrior/4-read 9
+wait 0.12
+debug act hero call read
+until anim Hero Other 3
+wait 1
+film stop
+debug act hero idle
+debug act hero die
+wait 0.25
+shot 001-warrior/6-die-1.jpg
+wait 0.6
+shot 001-warrior/6-die-2.jpg
+cam first 0 0
+mode first
+# ---- 2 Mage: seen from outside
+say 002-mage/
+debug newgame MAGE AAA-AAA-AAA
+wait 1
+until ingame 60
+until settled 60
+until shown 30
+debug stage
+wait 0.5
+until settled 60
+mode diorama
+wait 1.4
+until body mage:1 10
+cam cell 9.9 9.5 1.1 -128 16 60
+debug act hero attack
+wait 1.2
+shot 002-mage/2-idle-1.jpg
+wait 1.5
+shot 002-mage/2-idle-2.jpg
+wait 1.5
+shot 002-mage/2-idle-3.jpg
+cam cell 6.1 12.5 1.1 52 16 60
+shot 002-mage/2-other-side.jpg
+cam cell 10.2 9.2 2 -129 27 45
+wait 0.3
+shot 002-mage/3-top-1.jpg
+cam cell 5.8 12.8 2 51 27 45
+shot 002-mage/3-top-2.jpg
+cam cell 10 14.5 1.6 -5 22 60
+film start 002-mage/1-run 20
+cell 11 11
+until anim Hero Run 3
+until at 11 11 10
+film stop
+debug place Rat @8,10
+until body rat:0 10
+cam cell 9.9 9.5 1.1 -128 16 60
+wait 0.8
+film start 002-mage/5-attack 9
+wait 0.12
+debug act hero attack
+until anim Hero Attack 3
+wait 0.9
+film stop
+film start 002-mage/4-zap 9
+wait 0.12
+debug act hero zap
+until anim Hero Zap 3
+wait 1
+film stop
+debug act hero idle
+film start 002-mage/4-operate 9
+wait 0.12
+debug act hero operate
+until anim Hero Operate 3
+wait 1
+film stop
+debug act hero idle
+film start 002-mage/4-read 9
+wait 0.12
+debug act hero call read
+until anim Hero Other 3
+wait 1
+film stop
+debug act hero idle
+debug act hero die
+wait 0.25
+shot 002-mage/6-die-1.jpg
+wait 0.6
+shot 002-mage/6-die-2.jpg
+cam first 0 0
+mode first
+# ---- 3 Rogue: seen from outside
+say 003-rogue/
+debug newgame ROGUE AAA-AAA-AAA
+wait 1
+until ingame 60
+until settled 60
+until shown 30
+debug stage
+wait 0.5
+until settled 60
+mode diorama
+wait 1.4
+until body rogue:1 10
+cam cell 9.9 9.5 1.1 -128 16 60
+debug act hero attack
+wait 1.2
+shot 003-rogue/2-idle-1.jpg
+wait 1.5
+shot 003-rogue/2-idle-2.jpg
+wait 1.5
+shot 003-rogue/2-idle-3.jpg
+cam cell 6.1 12.5 1.1 52 16 60
+shot 003-rogue/2-other-side.jpg
+cam cell 10.2 9.2 2 -129 27 45
+wait 0.3
+shot 003-rogue/3-top-1.jpg
+cam cell 5.8 12.8 2 51 27 45
+shot 003-rogue/3-top-2.jpg
+cam cell 10 14.5 1.6 -5 22 60
+film start 003-rogue/1-run 20
+cell 11 11
+until anim Hero Run 3
+until at 11 11 10
+film stop
+debug place Rat @8,10
+until body rat:0 10
+cam cell 9.9 9.5 1.1 -128 16 60
+wait 0.8
+film start 003-rogue/5-attack 9
+wait 0.12
+debug act hero attack
+until anim Hero Attack 3
+wait 0.9
+film stop
+film start 003-rogue/4-zap 9
+wait 0.12
+debug act hero zap
+until anim Hero Zap 3
+wait 1
+film stop
+debug act hero idle
+film start 003-rogue/4-operate 9
+wait 0.12
+debug act hero operate
+until anim Hero Operate 3
+wait 1
+film stop
+debug act hero idle
+film start 003-rogue/4-read 9
+wait 0.12
+debug act hero call read
+until anim Hero Other 3
+wait 1
+film stop
+debug act hero idle
+debug act hero die
+wait 0.25
+shot 003-rogue/6-die-1.jpg
+wait 0.6
+shot 003-rogue/6-die-2.jpg
+cam first 0 0
+mode first
+# ---- 4 Huntress: seen from outside
+say 004-huntress/
+debug newgame HUNTRESS AAA-AAA-AAA
+wait 1
+until ingame 60
+until settled 60
+until shown 30
+debug stage
+wait 0.5
+until settled 60
+mode diorama
+wait 1.4
+until body huntress:1 10
+cam cell 9.9 9.5 1.1 -128 16 60
+debug act hero attack
+wait 1.2
+shot 004-huntress/2-idle-1.jpg
+wait 1.5
+shot 004-huntress/2-idle-2.jpg
+wait 1.5
+shot 004-huntress/2-idle-3.jpg
+cam cell 6.1 12.5 1.1 52 16 60
+shot 004-huntress/2-other-side.jpg
+cam cell 10.2 9.2 2 -129 27 45
+wait 0.3
+shot 004-huntress/3-top-1.jpg
+cam cell 5.8 12.8 2 51 27 45
+shot 004-huntress/3-top-2.jpg
+cam cell 10 14.5 1.6 -5 22 60
+film start 004-huntress/1-run 20
+cell 11 11
+until anim Hero Run 3
+until at 11 11 10
+film stop
+debug place Rat @8,10
+until body rat:0 10
+cam cell 9.9 9.5 1.1 -128 16 60
+wait 0.8
+film start 004-huntress/5-attack 9
+wait 0.12
+debug act hero attack
+until anim Hero Attack 3
+wait 0.9
+film stop
+film start 004-huntress/4-zap 9
+wait 0.12
+debug act hero zap
+until anim Hero Zap 3
+wait 1
+film stop
+debug act hero idle
+film start 004-huntress/4-operate 9
+wait 0.12
+debug act hero operate
+until anim Hero Operate 3
+wait 1
+film stop
+debug act hero idle
+film start 004-huntress/4-read 9
+wait 0.12
+debug act hero call read
+until anim Hero Other 3
+wait 1
+film stop
+debug act hero idle
+debug act hero die
+wait 0.25
+shot 004-huntress/6-die-1.jpg
+wait 0.6
+shot 004-huntress/6-die-2.jpg
+cam first 0 0
+mode first
+# ---- 5 Duelist: seen from outside
+say 005-duelist/
+debug newgame DUELIST AAA-AAA-AAA
+wait 1
+until ingame 60
+until settled 60
+until shown 30
+debug stage
+wait 0.5
+until settled 60
+mode diorama
+wait 1.4
+until body duelist:1 10
+cam cell 9.9 9.5 1.1 -128 16 60
+debug act hero attack
+wait 1.2
+shot 005-duelist/2-idle-1.jpg
+wait 1.5
+shot 005-duelist/2-idle-2.jpg
+wait 1.5
+shot 005-duelist/2-idle-3.jpg
+cam cell 6.1 12.5 1.1 52 16 60
+shot 005-duelist/2-other-side.jpg
+cam cell 10.2 9.2 2 -129 27 45
+wait 0.3
+shot 005-duelist/3-top-1.jpg
+cam cell 5.8 12.8 2 51 27 45
+shot 005-duelist/3-top-2.jpg
+cam cell 10 14.5 1.6 -5 22 60
+film start 005-duelist/1-run 20
+cell 11 11
+until anim Hero Run 3
+until at 11 11 10
+film stop
+debug place Rat @8,10
+until body rat:0 10
+cam cell 9.9 9.5 1.1 -128 16 60
+wait 0.8
+film start 005-duelist/5-attack 9
+wait 0.12
+debug act hero attack
+until anim Hero Attack 3
+wait 0.9
+film stop
+film start 005-duelist/4-zap 9
+wait 0.12
+debug act hero zap
+until anim Hero Zap 3
+wait 1
+film stop
+debug act hero idle
+film start 005-duelist/4-operate 9
+wait 0.12
+debug act hero operate
+until anim Hero Operate 3
+wait 1
+film stop
+debug act hero idle
+film start 005-duelist/4-read 9
+wait 0.12
+debug act hero call read
+until anim Hero Other 3
+wait 1
+film stop
+debug act hero idle
+debug act hero die
+wait 0.25
+shot 005-duelist/6-die-1.jpg
+wait 0.6
+shot 005-duelist/6-die-2.jpg
+cam first 0 0
+mode first
+# ---- 6 Cleric: seen from outside
+say 006-cleric/
+debug newgame CLERIC AAA-AAA-AAA
+wait 1
+until ingame 60
+until settled 60
+until shown 30
+debug stage
+wait 0.5
+until settled 60
+mode diorama
+wait 1.4
+until body cleric:1 10
+cam cell 9.9 9.5 1.1 -128 16 60
+debug act hero attack
+wait 1.2
+shot 006-cleric/2-idle-1.jpg
+wait 1.5
+shot 006-cleric/2-idle-2.jpg
+wait 1.5
+shot 006-cleric/2-idle-3.jpg
+cam cell 6.1 12.5 1.1 52 16 60
+shot 006-cleric/2-other-side.jpg
+cam cell 10.2 9.2 2 -129 27 45
+wait 0.3
+shot 006-cleric/3-top-1.jpg
+cam cell 5.8 12.8 2 51 27 45
+shot 006-cleric/3-top-2.jpg
+cam cell 10 14.5 1.6 -5 22 60
+film start 006-cleric/1-run 20
+cell 11 11
+until anim Hero Run 3
+until at 11 11 10
+film stop
+debug place Rat @8,10
+until body rat:0 10
+cam cell 9.9 9.5 1.1 -128 16 60
+wait 0.8
+film start 006-cleric/5-attack 9
+wait 0.12
+debug act hero attack
+until anim Hero Attack 3
+wait 0.9
+film stop
+film start 006-cleric/4-zap 9
+wait 0.12
+debug act hero zap
+until anim Hero Zap 3
+wait 1
+film stop
+debug act hero idle
+film start 006-cleric/4-operate 9
+wait 0.12
+debug act hero operate
+until anim Hero Operate 3
+wait 1
+film stop
+debug act hero idle
+film start 006-cleric/4-read 9
+wait 0.12
+debug act hero call read
+until anim Hero Other 3
+wait 1
+film stop
+debug act hero idle
+debug act hero die
+wait 0.25
+shot 006-cleric/6-die-1.jpg
+wait 0.6
+shot 006-cleric/6-die-2.jpg
+cam first 0 0
+mode first

@@ -90,6 +90,8 @@ sealed class ShotDriver : GameSystem {
 		}
 		try { hands.Update(dt); }
 		catch (Exception e) { failures++; Say("FAILED: the hands: " + e.Message); Finish(); return; }
+		try { Film(); }
+		catch (Exception e) { failures++; film = null; Say("FAILED: the film: " + e.Message); }
 		if (Time.unscaledTime > limit) { failures++; Say("FAILED: the script ran longer than " + limit + " s"); Finish(); return; }
 		if (Ctx.Host.Status == HostStatus.Crashed) { failures++; Say("FAILED: " + Ctx.Host.Error); Finish(); return; }
 		while (at < script.Count) {
@@ -143,6 +145,7 @@ sealed class ShotDriver : GameSystem {
 				return ticksSeen >= ticksTarget;
 			case "until": return Until(Condition(w), w.Length > 2 && float.TryParse(w[w.Length - 1], NumberStyles.Float, CultureInfo.InvariantCulture, out float t) ? t : 30, l.Rest);
 			case "limit": limit = F(w[1]); return true;
+			case "walk": return Walk(I(w[1]));
 			case "cell": Ctx.Client.HandleCell(State.Level.Cell(Coord(w[1], true), Coord(w[2], false))); return true;
 			case "go": return Go(w, l.Rest);
 			case "crowd": { // number class...: that many creatures on the free floor nearest to the hero, never beside him
@@ -199,6 +202,13 @@ sealed class ShotDriver : GameSystem {
 			case "shot": // saving takes long; the next line starts from a normal frame, or its waits would be cut short
 				if (settle == 0) { Shot(w[1]); settle = 3; }
 				return --settle == 0;
+			case "film": // start <name> [pictures per second] | stop: <name>-00000.jpg ... and <name>.ffconcat with their times
+				if (w[1] == "start") { film = w[2]; filmStep = 1 / (w.Length > 3 ? F(w[3]) : 20); filmed.Clear(); filmList.Clear(); filmList.Append("ffconcat version 1.0\n"); filmNext = 0; return true; }
+				if (film == null) throw new Exception("nothing is being filmed");
+				Write(film + ".ffconcat", Encoding.UTF8.GetBytes(filmList.ToString()));
+				Say("film " + film + ": " + filmed.Count + " pictures");
+				film = null;
+				return true;
 			case "stats": // draw calls and triangles of what the camera sees now, and memory taken per frame
 				if (!stats.Measure(rig.Camera, width, height)) return false;
 				Say("stats " + l.Rest + ": " + stats.Report());
@@ -214,6 +224,7 @@ sealed class ShotDriver : GameSystem {
 				FrameWatch.Current = null;
 				UnityEngine.SceneManagement.SceneManager.LoadScene(0);
 				return false;
+			case "bare": bare = w[1] == "on"; return true; // on | off: pictures without panels, marks on the floor, hands and what they hold, to see who stands behind
 			case "instancing": // on | off: whether Unity may join equal solids, to count what that saves
 				foreach (var r in UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
 					if (r.sharedMaterial != null && r.sharedMaterial.shader.name == "SPDVR/Actors/Body") r.sharedMaterial.enableInstancing = w[1] == "on";
@@ -227,14 +238,52 @@ sealed class ShotDriver : GameSystem {
 					if (light.type != LightType.Directional) light.cullingMask = w[1] == "on" ? -1 : 0;
 				return true;
 			case "hands": case "hand": case "aim": case "press": case "release": case "click": case "stick": case "swing":
-				return hands.Run(w, l.Rest);
+				if (w[0] != "aim" || w[2] != "icon") return hands.Run(w, l.Rest);
+				hands.Run(AtIcon(w), l.Rest);
+				return true;
 			case "ui": Write(w[1] + ".png", Ctx.Ui.EncodePng() ?? throw new Exception("no UI surface yet")); return true;
+			case "minimap": Write(w[1] + ".png", ((UI.UiSystem)Ctx.Get<UI.IVrUi>()).Map.Floor.Tex.EncodeToPNG()); return true; // the floor of the mini map, 16 pixels to a cell
 			case "state": Write(w[1] + ".json", Encoding.UTF8.GetBytes(Dump())); return true;
 			case "say": Say(l.Rest); return true;
 			case "mark": marked = State.Hero.Cell; markedGold = State.Player.Gold; return true; // for "expect moved"
 			case "expect": Expect(w, l.Rest); return true;
 			default: throw new Exception("unknown command " + w[0]);
 		}
+	}
+
+	UI.DirectionIcons Icons => ((UI.UiSystem)Ctx.Get<UI.IVrUi>()).Directions;
+	UI.DirectionRing.Slot FindIcon(string name) {
+		if (!Icons.Shown) return null;
+		name = name.Replace('_', ' ');
+		UI.DirectionRing.Slot found = null; // of several the first that can be pointed at
+		foreach (var s in Icons.Ring.Slots) if ((s.Thing.Name ?? "").IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0 && (found == null || !Icons.CanBeHit(found) && Icons.CanBeHit(s))) found = s;
+		return found;
+	}
+
+	/// The direction icon with that name: how its arrow is coloured, and to which side it points.
+	bool Icon(string[] w, out string found) {
+		var s = FindIcon(w[2]);
+		if (s == null) {
+			var all = new List<string>();
+			if (Icons.Shown) foreach (var x in Icons.Ring.Slots) all.Add(x.Thing.Name);
+			found = Icons.Shown ? "off, there are: " + string.Join(", ", all) : "the ring is not shown";
+			return w[3] == "off";
+		}
+		float b = s.Rel, a = Mathf.Abs(b);
+		string tone = s.Thing.Here ? "here" : s.Thing.Tone.ToString().ToLowerInvariant(), side = a < 45 ? "ahead" : a > 135 ? "behind" : b < 0 ? "left" : "right";
+		found = s.Thing.Name + " " + tone + " " + side + " " + At(s.Thing.Cell) + ", " + s.Thing.Steps + " blocks, arrow " + Mathf.RoundToInt(s.Arrow) + ", tier " + s.Tier + ", drawn at " + Mathf.RoundToInt(s.Yaw) + (s.Out ? " in the clump" : "");
+		return tone == w[3] && (w.Length < 5 || side == w[4] || float.TryParse(w[4], NumberStyles.Float, CultureInfo.InvariantCulture, out _));
+	}
+
+	/// "aim right icon name" as the direction from the hand to where that icon is now.
+	string[] AtIcon(string[] w) {
+		var s = FindIcon(w[3]);
+		if (s == null) throw new Exception("no direction icon " + w[3]);
+		if (!Icons.CanBeHit(s)) throw new Exception("the icon of " + s.Thing.Name + " is out of view");
+		var hand = w[1] == "left" ? rig.Left : rig.Right;
+		Vector3 at = rig.Root.TransformPoint(Icons.PointOf(s));
+		Vector3 d = Quaternion.LookRotation(rig.Root.InverseTransformDirection(at - hand.AimPosition)).eulerAngles;
+		return new[] { "aim", w[1], "ahead", d.y.ToString(CultureInfo.InvariantCulture), d.x.ToString(CultureInfo.InvariantCulture) };
 	}
 
 	int turns;
@@ -266,11 +315,20 @@ sealed class ShotDriver : GameSystem {
 				break;
 			}
 			case "scene": found = State.Scene.Name; ok = found == w[2]; break;
+			case "body": ok = Body(w[2], out found); break; // sheet:row[:first-last column]
+			case "clump": { // left|right n[+]: so many things, or at least so many, are out of view at that side
+				int h = w[2] == "left" ? 0 : 1;
+				ok = Icons.Shown && (w[3].EndsWith("+") ? Icons.Ring.Count[h] >= I(w[3].TrimEnd('+')) : Icons.Ring.Count[h] == I(w[3]));
+				found = Icons.Ring.Count[0] + " left, " + Icons.Ring.Count[1] + " right";
+				break;
+			}
+			case "icon": ok = Icon(w, out found); break; // part_of_its_name off|plain|unaware|sees|here [ahead|left|right|behind]
 			case "region": found = State.Level == null ? "no level" : State.Level.Region.ToString(); ok = found == w[2]; break;
 			case "lit": // the least percentage of the last shot that is not black
 				found = lit.ToString("0.0", CultureInfo.InvariantCulture) + "%";
 				ok = lit >= F(w[2]);
 				break;
+			case "confirm": found = State.WandAsks >= 0 ? "on" : "off"; ok = found == w[2]; break;
 			case "targeting": found = State.Targeting.Active ? "on, " + State.Targeting.Prompt : "off"; ok = State.Targeting.Active == (w[2] == "on"); break;
 			case "log": { // text, in one of the last lines
 				string text = Tail(w, 2);
@@ -351,6 +409,43 @@ sealed class ShotDriver : GameSystem {
 		return string.Join(" ", parts);
 	}
 
+	/// "walk 5": clicks a cell that many steps away and watches every frame. The player's own figure may only be seen if the view goes black
+	/// on the way, and then it has to be.
+	int walkTo = -1, walkFrames, walkSeen, walkAhead; float walkSince, walkFade;
+	bool Walk(int length) {
+		var level = State.Level; var view = Ctx.Get<Rig.Interaction.InteractionController>().Rig;
+		if (walkTo < 0) {
+			pose = null;
+			if (!State.Player.Ready || view.Fade > 0) return Until(false, 20, "a hero who can walk");
+			var steps = new int[level.Length]; var open = new Queue<int>(); int from = State.Hero.Cell;
+			steps[from] = 1; open.Enqueue(from);
+			while (open.Count > 0 && walkTo < 0) {
+				int c = open.Dequeue();
+				if (steps[c] == length + 1) { walkTo = c; break; }
+				for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+					int x = c % level.Width + dx, y = c / level.Width + dy, n = x + y * level.Width;
+					if (x < 0 || y < 0 || x >= level.Width || y >= level.Height || steps[n] != 0 || !level.Known(n) || (level.Flags[n] & CellFlags.Passable) == 0) continue;
+					steps[n] = steps[c] + 1; open.Enqueue(n);
+				}
+			}
+			if (walkTo < 0) throw new Exception("nothing is " + length + " steps away");
+			walkFrames = walkSeen = walkAhead = 0; walkFade = 0; walkSince = Time.unscaledTime;
+			Ctx.Client.HandleCell(walkTo);
+			return false;
+		}
+		Ctx.Get<Actors.IActors>().TryGetPlace(State.Hero.Id, out var place);
+		walkFrames++; walkFade = Mathf.Max(walkFade, view.Fade);
+		if (!place.Hidden) walkSeen++;
+		var eye = world.Root.InverseTransformPoint(rig.Camera.transform.position);
+		if (new Vector2(eye.x - place.Ground.x, eye.z - place.Ground.z).magnitude > 1) walkAhead++;
+		if (Time.unscaledTime - walkSince < 0.5f + length * 0.25f || !State.Player.Ready) return false;
+		bool there = State.Hero.Cell == walkTo; walkTo = -1;
+		string what = length + " steps: " + (there ? "arrived" : "stopped on the way") + ", darkest " + walkFade.ToString("0.00", CultureInfo.InvariantCulture) + ", ahead in " + walkAhead + " and seen in " + walkSeen + " of " + walkFrames + " frames";
+		Say(what);
+		if (there && walkSeen > 0 != walkFade >= 1) throw new Exception("the own figure: " + what);
+		return true;
+	}
+
 	/// "12", or "+2" / "-1" relative to the hero.
 	int Coord(string s, bool column) {
 		if (s[0] != '+' && s[0] != '-') return I(s);
@@ -421,7 +516,12 @@ sealed class ShotDriver : GameSystem {
 			case "ready": return State.Player.Valid && State.Player.Ready;
 			case "depth": return State.Level != null && State.Level.Depth == I(w[2]);
 			case "ui": return Ctx.Ui.Valid;
+			case "body": return Body(w[2], out _);
+			case "icon": return Icon(w, out _);
+			case "anim": foreach (var c in State.Chars) if (c.ClassName == w[2] && Array.IndexOf(w[3].Split('|'), c.Anim.ToString()) >= 0) return true; return false; // class animation[|animation]
+			case "at": return State.Hero != null && State.Player.Ready && State.Hero.Cell == State.Level.Cell(Coord(w[2], true), Coord(w[3], false)); // column row: the hero stands there
 			case "window": foreach (var r in State.Regions) if (r.Kind == RegionKind.Window) return true; return false;
+			case "confirm": return State.WandAsks >= 0;
 			case "targeting": return State.Targeting.Active;
 			case "log": foreach (var x in State.Log) if (x.Text.IndexOf(Tail(w, 2), StringComparison.OrdinalIgnoreCase) >= 0) return true; return false;
 			case "nowindow": foreach (var r in State.Regions) if (r.Kind == RegionKind.Window) return false; return true;
@@ -484,6 +584,28 @@ sealed class ShotDriver : GameSystem {
 
 	static void Place(Camera cam, Vector3 p, Quaternion q) { cam.transform.position = p; cam.transform.rotation = q; }
 
+	string film;
+	float filmStep, filmNext, filmLast;
+	readonly List<string> filmed = new List<string>();
+	readonly StringBuilder filmList = new StringBuilder();
+
+	void Film() {
+		if (film == null || Time.unscaledTime < filmNext) return;
+		float now = Time.unscaledTime;
+		if (filmed.Count > 0) filmList.Append("duration ").Append((now - filmLast).ToString("0.0000", CultureInfo.InvariantCulture)).Append('\n');
+		filmLast = now; filmNext = Mathf.Max(filmNext + filmStep, now + filmStep * 0.5f);
+		string file = film + "-" + filmed.Count.ToString("00000") + ".jpg";
+		filmed.Add(file); filmList.Append("file ").Append(Path.GetFileName(file)).Append('\n'); // the list lies beside them
+		Shot(file);
+	}
+
+	bool bare;
+	readonly List<Renderer> covered = new List<Renderer>();
+	void Cover(Transform t) {
+		if (t == null) return;
+		foreach (var r in t.GetComponentsInChildren<Renderer>()) if (!r.forceRenderingOff) { r.forceRenderingOff = true; covered.Add(r); }
+	}
+
 	void Shot(string name) {
 		if (target == null) {
 			target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
@@ -492,7 +614,10 @@ sealed class ShotDriver : GameSystem {
 		var cam = rig.Camera;
 		var before = cam.targetTexture;
 		cam.targetTexture = target;
+		if (bare) { Cover(rig.Root); Cover(rig.Anchor(Hand.Left)); Cover(rig.Anchor(Hand.Right)); var panels = GameObject.Find("UI"); if (panels != null) Cover(panels.transform); Cover(world.Root.Find("Cell marks")); }
 		cam.Render();
+		foreach (var r in covered) if (r != null) r.forceRenderingOff = false;
+		covered.Clear();
 		cam.targetTexture = before;
 		var old = RenderTexture.active;
 		RenderTexture.active = target;
@@ -504,12 +629,41 @@ sealed class ShotDriver : GameSystem {
 		int n = 0;
 		foreach (var c in pixels) if (c.r + c.g + c.b > 24) n++;
 		lit = 100f * n / pixels.Length;
-		Write(name + ".png", t.EncodeToPNG());
+		if (name.EndsWith(".jpg")) File.WriteAllBytes(InOut(name), t.EncodeToJPG(92)); else Write(name + ".png", t.EncodeToPNG());
 		UnityEngine.Object.Destroy(t);
 	}
 
+	/// A name may have a folder in front: "shot 007-rat/idle-1".
+	string InOut(string name) {
+		string path = Path.Combine(Ctx.Options.Out, name);
+		Directory.CreateDirectory(Path.GetDirectoryName(path));
+		return path;
+	}
+
+	/// sheet:row[-last row][:first-last column]: whether such a character stands there with a 3D body of its own, and what is there instead.
+	bool Body(string what, out string found) {
+		var p = what.Split(':');
+		string[] rows = p[1].Split('-'); int row = I(rows[0]), lastRow = I(rows[rows.Length - 1]), from = 0, to = int.MaxValue;
+		if (p.Length > 2) { var c = p[2].Split('-'); from = I(c[0]); to = I(c[c.Length - 1]); }
+		var actors = Ctx.Get<Actors.IActors>();
+		found = "";
+		foreach (var c in State.Chars) {
+			var t = Ctx.Textures.Get(c.Frame.TexId);
+			string key = t == null ? "?" : Actors.SpriteLooks.Key(t.Path);
+			int y = c.Frame.H > 0 ? c.Frame.Y / c.Frame.H : 0, x = c.Frame.W > 0 ? c.Frame.X / c.Frame.W : 0;
+			string is_ = c.ClassName + " " + key + ":" + y + ":" + x;
+			if (key != p[0] || y < row || y > lastRow || x < from || x > to) { found += is_ + "; "; continue; }
+			if (Actors.SpriteLooks.Char(key, c.Frame.X, c.Frame.Y, c.Frame.W, c.Frame.H).Extrude.Solid == null) { found = is_ + " without a 3D body"; return false; }
+			if (actors == null || !actors.TryGetPlace(c.Id, out var place) || place.Hidden || place.Height < 0.03f) { found = is_ + ", not drawn"; return false; }
+			found = is_ + " " + place.Height.ToString("0.00", CultureInfo.InvariantCulture) + " cells tall";
+			return true;
+		}
+		if (found == "") found = "nobody";
+		return false;
+	}
+
 	void Write(string file, byte[] data) {
-		File.WriteAllBytes(Path.Combine(Ctx.Options.Out, file), data);
+		File.WriteAllBytes(InOut(file), data);
 		Say("wrote " + file);
 	}
 

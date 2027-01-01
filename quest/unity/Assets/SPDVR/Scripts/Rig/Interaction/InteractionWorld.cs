@@ -27,6 +27,8 @@ public sealed class InteractionWorld {
 	public bool InGame;
 	/// A window of the game or a panel of the VR client is open: only the UI may be used.
 	public bool WindowOpen;
+	/// It is the menu or the settings: the hero may walk all the same.
+	public bool MayWalk;
 	/// The open window is one of the game's.
 	public bool GameWindow;
 	/// The floor is still being built behind black. WindowOpen is true as well then.
@@ -37,6 +39,8 @@ public sealed class InteractionWorld {
 	public bool Alive = true;
 	public uint Tick;
 	public int LevelSerial;
+	/// The last cell that was clicked, from anywhere, and how many have been.
+	public int ClickedCell = -1, Clicks;
 
 	// ---- level, one entry per cell
 	public int Width, Height;
@@ -68,6 +72,8 @@ public sealed class InteractionWorld {
 	public bool AttackableKnown;
 
 	// ---- cell selection for an item, spell or examine
+	/// The first pull at an enemy was made with a wand in the hand; the next one shoots.
+	public bool WandAsks;
 	public bool Targeting;
 	public string Prompt = "";
 	public int MaxRange;
@@ -147,6 +153,9 @@ public sealed class InteractionWorld {
 			default: return 0;
 		}
 	}
+	/// Stands in the way and is good for nothing else: a click on it does nothing in the original.
+	public static bool Scenery(byte t) => t == Net.Terrain.STATUE || t == Net.Terrain.STATUE_SP || t == Net.Terrain.REGION_DECO || t == Net.Terrain.REGION_DECO_ALT
+		|| t == Net.Terrain.CUSTOM_DECO || t == Net.Terrain.CUSTOM_DECO_WTR;
 	public static float Inset(byte t) =>
 		Net.Terrain.IsWall(t) || Net.Terrain.IsDoor(t) || t == Net.Terrain.BARRICADE ? 0 : 0.12f;
 

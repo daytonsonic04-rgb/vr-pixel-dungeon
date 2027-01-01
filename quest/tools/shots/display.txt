@@ -1,0 +1,64 @@
+# What hangs in the player's view: the mini map, the hot bar, the icons with their distances, and the menu (among tall grass: new-game).
+# FAILS IF: a kind of chest has no icon; the walking stick does not move the hero while the menu is open, or that closes it.
+# LOOK with the head level, wrong is: the mini map out of view, cut, without the arrow, the arrow not the way he faces (north is up), or
+# without a part of the known floor; the hot bar or the icons not wholly in view, also after the head turned; anything over
+# another part; the rat in sight not on the map, or without its whole health bar; a menu that grass or anything else of the dungeon covers, or the map before it.
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+until shown 30
+wait 1
+debug god on
+hand left -0.3 1.0 0.3
+hand right 0.3 1.0 0.3 0 -40
+go on cell 6 14
+until ready
+debug chest CHEST @4,11
+debug chest LOCKED_CHEST @5,11
+debug chest CRYSTAL_CHEST @6,11
+debug chest TOMB @7,11
+debug chest SKELETON @8,11
+debug chest REMAINS @5,12
+debug spawn Rat @7,12
+debug hurt 3
+cam first 0 0 96
+wait 2
+shot v01-level
+expect icon locked plain
+expect icon crystal plain
+expect icon tomb plain
+expect icon skelet plain
+expect icon remains plain
+expect icon chest plain
+cam first 60 0 96
+wait 2
+shot v02-turned
+cam first 180 0 96
+wait 2
+shot v03-behind
+debug map
+wait 1
+cam first 90 0 96
+wait 2
+shot v04-whole-map
+debug kill
+wait 1
+# the menu, and steps with it
+cam first 90 0 96
+mark
+action back
+until window 10
+expect window WndGame
+wait 1
+shot v05-menu
+stick left 0 1
+wait 0.2
+stick left 0 0
+wait 1
+expect moved 1 0
+expect window WndGame
+shot v06-walked
+action back
+until nowindow 10

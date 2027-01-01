@@ -27,7 +27,7 @@ trap 'rm -rf "${state:?}"' EXIT
 bridge_tests() {
   case "$1" in
     bridge-basics) echo classes depths ui ;;
-    bridge-input) echo text hints connections ;;
+    bridge-input) echo text hints wands connections ;;
     bridge-*) echo "${1#bridge-}" ;;
     slow|speed) echo "$1" ;;
   esac

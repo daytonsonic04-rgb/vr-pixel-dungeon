@@ -60,6 +60,12 @@ public sealed class ViewRig {
 	/// The viewpoint is not where the hero is yet.
 	public bool Travelling => black != BlackReason.None;
 
+	/// On a way so long that the view goes black on it. Only then is the hero to be seen running ahead; on any other walk the player
+	/// would see himself leave his own eyes.
+	public bool LongWay { get; private set; }
+	int clicks;
+	float idleSince, walked, blackAt; // cells he has gone on it, and after which it goes black at the latest
+
 	enum BlackReason { None, Blink, Travel, Mode }
 	BlackReason black;
 	ViewMode nextMode;
@@ -109,6 +115,7 @@ public sealed class ViewRig {
 			if (first) SetHeight(s, head);
 			if (Mode == ViewMode.Diorama) { lastHero = hero; MeasureKnown(); focus = focusTarget = Middle(); }
 			black = BlackReason.None; Fade = 1; // a new level fades in
+			LongWay = false; clicks = w.Clicks;
 			floor = w.HeroPosition.y;
 		}
 		if (s.Seated != seated) { // changed on the settings board; the eyes jump behind a short darkness, as in Recentre
@@ -119,6 +126,11 @@ public sealed class ViewRig {
 		floor = Fade >= 1 ? w.HeroPosition.y : Mathf.MoveTowards(floor, w.HeroPosition.y, dt * 0.8f);
 		if ((hero - lastHero).magnitude > 0.002f) heroMovedAt = now;
 		bool heroMoving = now - heroMovedAt < ArrivedAfter;
+
+		if (w.Clicks != clicks) { clicks = w.Clicks; LongWay = s.Move != MoveMode.Follow && GoesBlack(w, hero, w.ClickedCell, out blackAt); walked = 0; idleSince = now; }
+		walked += Geo.Flat(hero - lastHero).magnitude;
+		if (heroMoving || black != BlackReason.None || Geo.Flat(hero - follow).magnitude > 0.1f) idleSince = now;
+		if (now - idleSince > 1) LongWay = false; // arrived, or never left
 
 		Vector3 before = follow;
 		FollowHero(w, s, hero, now, dt, heroMoving);
@@ -157,7 +169,8 @@ public sealed class ViewRig {
 			if (Mode == ViewMode.Diorama) { follow = hero; return; }
 			if (distance < 1e-4f) return;
 			bool jump = distance > JumpDistance;
-			bool travel = s.Move != MoveMode.Follow && distance > TravelDistance;
+			// whoever has seen himself run ahead does not catch up with himself in the light, should the game be slow at the moment
+			bool travel = s.Move != MoveMode.Follow && (distance > TravelDistance || LongWay && heroMoving && walked >= blackAt);
 			bool blink = s.Move == MoveMode.Blink && distance > 0.3f && now - clearSince > BlinkPause;
 			// between two walls that touch at a corner there is no room for a head: never slide through there
 			bool squeeze = Squeezes(w, follow, hero);
@@ -177,7 +190,55 @@ public sealed class ViewRig {
 		if (black == BlackReason.Mode) { SwitchNow(); black = BlackReason.None; return; }
 		follow = hero;
 		bool waitMore = heroMoving && now - blackSince < LongestTravel;
-		if (!waitMore) { black = BlackReason.None; clearSince = now; }
+		if (!waitMore) { black = BlackReason.None; clearSince = now; walked = 0; }
+	}
+
+	/// The game's hero takes this long for a cell, in seconds (measured). He has to get this much further ahead than needed to count: a
+	/// frame more or less must not decide it.
+	const float HeroStep = 0.1f, Surely = 0.25f;
+	int[] steps = System.Array.Empty<int>();
+	readonly System.Collections.Generic.Queue<int> open = new System.Collections.Generic.Queue<int>();
+
+	/// Walks the way the hero will take, with the view behind him as in FollowHero, and sees if he gets too far ahead.
+	bool GoesBlack(InteractionWorld w, Vector3 from, int to, out float after) {
+		after = 0;
+		int at = Mathf.FloorToInt(from.x) + Mathf.FloorToInt(-from.z) * w.Width;
+		if (Mode != ViewMode.FirstPerson || !w.Valid(to) || !w.Valid(at) || to == at) return false;
+		if (steps.Length != w.Terrain.Length) steps = new int[w.Terrain.Length];
+		System.Array.Clear(steps, 0, steps.Length);
+		open.Clear(); open.Enqueue(to); steps[to] = 1;
+		while (open.Count > 0 && steps[at] == 0) {
+			int c = open.Dequeue();
+			for (int i = 0; i < 8; i++) {
+				int n = Beside(w, c, i);
+				if (n < 0 || steps[n] != 0 || n != at && !(w.Known(n) && w.Passable(n))) continue;
+				steps[n] = steps[c] + 1; open.Enqueue(n);
+			}
+		}
+		if (steps[at] == 0) return false;
+		const float Dt = HeroStep / 8;
+		Vector3 hero = from, view = follow;
+		while (at != to) {
+			int next = -1;
+			for (int i = 0; i < 8 && next < 0; i++) { int n = Beside(w, at, i); if (n >= 0 && steps[n] == steps[at] - 1) next = n; }
+			if (next < 0) return false;
+			Vector3 start = hero, end = Geo.Flat(w.Centre(next));
+			for (int k = 1; k <= 8; k++) {
+				hero = Vector3.Lerp(start, end, k / 8f); after += (end - start).magnitude / 8;
+				float distance = (hero - view).magnitude;
+				if (distance > TravelDistance + Surely) return true;
+				view = Vector3.MoveTowards(view, hero, Mathf.Clamp(distance / GlideTime, GlideMin, GlideMax) * Dt);
+			}
+			at = next;
+		}
+		return false;
+	}
+
+	/// The neighbours in the order in which the original tries them: straight ones first. -1 outside.
+	static int Beside(InteractionWorld w, int c, int i) {
+		int x = c % w.Width + (i == 0 || i == 4 || i == 6 ? -1 : i == 1 || i == 5 || i == 7 ? 1 : 0);
+		int y = c / w.Width + (i == 2 || i == 4 || i == 5 ? -1 : i == 3 || i == 6 || i == 7 ? 1 : 0);
+		return w.Inside(x, y) ? x + y * w.Width : -1;
 	}
 
 	/// A diagonal between two solid cells.

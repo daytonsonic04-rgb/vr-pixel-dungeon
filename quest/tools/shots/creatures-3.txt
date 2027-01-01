@@ -1,0 +1,600 @@
+# Characters 27 to 39, each placed in the real game and photographed. Written by quest/tools/creatures.py; change that, not this.
+# FAILS IF: a character does not appear with the right row of its sheet and a 3D body of its own, does not do what it is told (attack,
+# spell, run), the host refuses a command, or an error is logged.
+# LOOK, wrong is: pink, black, holes, parts missing or apart, sunk or floating (but flyers); its front not towards the player; the
+# three idle pictures the same though its pixel sprite moves, or more movement than the sprite has; an attack that does not reach out
+# or jumps between pictures; feet that slide on the run; a body that is gone at once when it dies; colours unlike the original.
+# For wards, lotus, crystal spire and sentry the idle pictures must be the SAME: they stand still.
+hands on
+hand right 0.25 1.15 0.35
+hand left -0.25 1.15 0.35
+limit 600
+bare on
+until ui 60
+debug newgame WARRIOR AAA-AAA-AAA
+wait 1
+until ingame 60
+until settled 60
+debug goto 4
+until depth 4 90
+until ingame 60
+until settled 60
+until shown 30
+debug stage
+wait 0.5
+until settled 60
+# ---- 27 DM-100
+say 027-dm-100
+debug place DM100 @8,6
+until body dm100:0 10
+cam first 0 18 60
+wait 0.4
+film start 027-dm-100/1-run 20
+debug act run @8,9
+until anim DM100 Run 3
+wait 0.45
+film stop
+until settled 20
+expect body dm100:0
+wait 0.6
+shot 027-dm-100/2-idle-1.jpg
+wait 1.33333
+shot 027-dm-100/2-idle-2.jpg
+wait 1.33333
+shot 027-dm-100/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 027-dm-100/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 18 60
+film start 027-dm-100/4-zap 9
+wait 0.12
+debug act zap
+until anim DM100 Zap 3
+wait 1
+film stop
+debug place DM100 @8,10
+until body dm100:0 10
+cam first 0 24 80
+wait 0.6
+film start 027-dm-100/5-attack 9
+wait 0.12
+debug act attack
+until anim DM100 Attack 3
+wait 0.95
+film stop
+debug place DM100 @8,9
+until body dm100:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 027-dm-100/6-die-1.jpg
+wait 0.5
+shot 027-dm-100/6-die-2.jpg
+# ---- 28 Prison guard
+say 028-prison-guard
+debug place Guard @8,6
+until body guard:0 10
+cam first 0 18 60
+wait 0.4
+film start 028-prison-guard/1-run 20
+debug act run @8,9
+until anim Guard Run 3
+wait 0.45
+film stop
+until settled 20
+expect body guard:0
+wait 0.6
+shot 028-prison-guard/2-idle-1.jpg
+wait 1.33333
+shot 028-prison-guard/2-idle-2.jpg
+wait 1.33333
+shot 028-prison-guard/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 028-prison-guard/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Guard @8,7
+until body guard:0 10
+wait 0.5
+cam first 0 18 60
+film start 028-prison-guard/4-chain 9
+wait 0.12
+debug act call chain hero
+wait 1.2
+film stop
+debug place Guard @8,10
+until body guard:0 10
+cam first 0 24 80
+wait 0.6
+film start 028-prison-guard/5-attack 9
+wait 0.12
+debug act attack
+until anim Guard Attack 3
+wait 0.95
+film stop
+debug place Guard @8,9
+until body guard:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 028-prison-guard/6-die-1.jpg
+wait 0.5
+shot 028-prison-guard/6-die-2.jpg
+# ---- 29 Necromancer
+say 029-necromancer
+debug place Necromancer @8,6
+until body necromancer:0 10
+cam first 0 18 60
+wait 0.4
+film start 029-necromancer/1-run 20
+debug act run @8,9
+until anim Necromancer Run 3
+wait 0.45
+film stop
+until settled 20
+expect body necromancer:0
+wait 0.6
+shot 029-necromancer/2-idle-1.jpg
+wait 1.5
+shot 029-necromancer/2-idle-2.jpg
+wait 1.5
+shot 029-necromancer/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 029-necromancer/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 18 60
+debug act set summoningPos @10,9
+debug act set summoning true
+film start 029-necromancer/4-cast 9
+wait 0.12
+debug act zap
+until anim Necromancer Zap|Other 3
+wait 2.2
+film stop
+debug place Necromancer @8,9
+until body necromancer:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 029-necromancer/6-die-1.jpg
+wait 0.5
+shot 029-necromancer/6-die-2.jpg
+# ---- 30 Spectral necromancer
+say 030-spectral-necromancer
+debug place SpectralNecromancer @8,6
+until body necromancer:1 10
+cam first 0 18 60
+wait 0.4
+film start 030-spectral-necromancer/1-run 20
+debug act run @8,9
+until anim SpectralNecromancer Run 3
+wait 0.45
+film stop
+until settled 20
+expect body necromancer:1
+wait 0.6
+shot 030-spectral-necromancer/2-idle-1.jpg
+wait 1.5
+shot 030-spectral-necromancer/2-idle-2.jpg
+wait 1.5
+shot 030-spectral-necromancer/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 030-spectral-necromancer/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 18 60
+debug act set summoningPos @10,9
+debug act set summoning true
+film start 030-spectral-necromancer/4-cast 9
+wait 0.12
+debug act zap
+until anim SpectralNecromancer Zap|Other 3
+wait 2.2
+film stop
+debug place SpectralNecromancer @8,9
+until body necromancer:1 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 030-spectral-necromancer/6-die-1.jpg
+wait 0.5
+shot 030-spectral-necromancer/6-die-2.jpg
+# ---- 31 Wraith
+say 031-wraith
+debug place Wraith @8,6
+until body wraith:0 10
+cam first 0 18 60
+wait 0.4
+film start 031-wraith/1-run 20
+debug act run @8,9
+until anim Wraith Run 3
+wait 0.45
+film stop
+until settled 20
+expect body wraith:0
+wait 0.6
+shot 031-wraith/2-idle-1.jpg
+wait 1.33333
+shot 031-wraith/2-idle-2.jpg
+wait 1.33333
+shot 031-wraith/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 031-wraith/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Wraith @8,10
+until body wraith:0 10
+cam first 0 24 80
+wait 0.6
+film start 031-wraith/5-attack 9
+wait 0.12
+debug act attack
+until anim Wraith Attack 3
+wait 0.95
+film stop
+debug place Wraith @8,9
+until body wraith:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 031-wraith/6-die-1.jpg
+wait 0.5
+shot 031-wraith/6-die-2.jpg
+# ---- 32 Tormented spirit
+say 032-tormented-spirit
+debug place TormentedSpirit @8,6
+until body wraith:1 10
+cam first 0 18 60
+wait 0.4
+film start 032-tormented-spirit/1-run 20
+debug act run @8,9
+until anim TormentedSpirit Run 3
+wait 0.45
+film stop
+until settled 20
+expect body wraith:1
+wait 0.6
+shot 032-tormented-spirit/2-idle-1.jpg
+wait 1.33333
+shot 032-tormented-spirit/2-idle-2.jpg
+wait 1.33333
+shot 032-tormented-spirit/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 032-tormented-spirit/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place TormentedSpirit @8,10
+until body wraith:1 10
+cam first 0 24 80
+wait 0.6
+film start 032-tormented-spirit/5-attack 9
+wait 0.12
+debug act attack
+until anim TormentedSpirit Attack 3
+wait 0.95
+film stop
+debug place TormentedSpirit @8,9
+until body wraith:1 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 032-tormented-spirit/6-die-1.jpg
+wait 0.5
+shot 032-tormented-spirit/6-die-2.jpg
+# ---- 33 Wandmaker
+say 033-wandmaker
+debug place Wandmaker @8,9
+until body wandmaker:0 10
+cam first 0 18 60
+until settled 20
+expect body wandmaker:0
+wait 0.6
+shot 033-wandmaker/2-idle-1.jpg
+wait 1.6
+shot 033-wandmaker/2-idle-2.jpg
+wait 1.6
+shot 033-wandmaker/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 033-wandmaker/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+# ---- 34 Rot heart
+say 034-rot-heart
+debug place RotHeart @8,9
+until body rot_heart:0 10
+cam first 0 18 60
+until settled 20
+expect body rot_heart:0
+wait 0.6
+shot 034-rot-heart/2-idle-1.jpg
+wait 0.933333
+shot 034-rot-heart/2-idle-2.jpg
+wait 0.933333
+shot 034-rot-heart/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 034-rot-heart/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place RotHeart @8,9
+until body rot_heart:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 034-rot-heart/6-die-1.jpg
+wait 0.5
+shot 034-rot-heart/6-die-2.jpg
+# ---- 35 Rot lasher
+say 035-rot-lasher
+debug place RotLasher @8,9
+until body rot_lasher:0 10
+cam first 0 18 60
+until settled 20
+expect body rot_lasher:0
+wait 0.6
+shot 035-rot-lasher/2-idle-1.jpg
+wait 1.33333
+shot 035-rot-lasher/2-idle-2.jpg
+wait 1.33333
+shot 035-rot-lasher/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 035-rot-lasher/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place RotLasher @8,10
+until body rot_lasher:0 10
+cam first 0 24 80
+wait 0.6
+film start 035-rot-lasher/5-attack 9
+wait 0.12
+debug act attack
+until anim RotLasher Attack 3
+wait 0.95
+film stop
+debug place RotLasher @8,9
+until body rot_lasher:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 035-rot-lasher/6-die-1.jpg
+wait 0.5
+shot 035-rot-lasher/6-die-2.jpg
+# ---- 36 Tengu
+say 036-tengu
+debug place Tengu @8,6
+until body tengu:0 10
+cam first 0 18 60
+wait 0.4
+film start 036-tengu/1-run 20
+debug act run @8,9
+until anim Tengu Run 3
+wait 0.45
+film stop
+until settled 20
+expect body tengu:0
+wait 0.6
+shot 036-tengu/2-idle-1.jpg
+wait 1.33333
+shot 036-tengu/2-idle-2.jpg
+wait 1.33333
+shot 036-tengu/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 036-tengu/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Tengu @8,8
+until body tengu:0 10
+wait 0.5
+cam first 0 18 60
+film start 036-tengu/4-throw 9
+wait 0.12
+debug act attack
+until anim Tengu Zap 3
+wait 1
+film stop
+debug place Tengu @8,10
+until body tengu:0 10
+cam first 0 24 80
+wait 0.6
+film start 036-tengu/5-attack 9
+wait 0.12
+debug act attack
+until anim Tengu Attack 3
+wait 0.95
+film stop
+debug place Tengu @8,9
+until body tengu:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 036-tengu/6-die-1.jpg
+wait 0.5
+shot 036-tengu/6-die-2.jpg
+# ---- 37 Bat
+say 037-bat
+debug place Bat @8,6
+until body bat:0 10
+cam first 0 18 60
+wait 0.4
+film start 037-bat/1-run 20
+debug act run @8,9
+until anim Bat Run 3
+wait 0.45
+film stop
+until settled 20
+expect body bat:0
+wait 0.6
+shot 037-bat/2-idle-1.jpg
+wait 1
+shot 037-bat/2-idle-2.jpg
+wait 1
+shot 037-bat/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 037-bat/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Bat @8,10
+until body bat:0 10
+cam first 0 24 80
+wait 0.6
+film start 037-bat/5-attack 9
+wait 0.12
+debug act attack
+until anim Bat Attack 3
+wait 0.95
+film stop
+debug place Bat @8,9
+until body bat:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 037-bat/6-die-1.jpg
+wait 0.5
+shot 037-bat/6-die-2.jpg
+# ---- 38 Brute
+say 038-brute
+debug place Brute @8,6
+until body brute:0 10
+cam first 0 18 60
+wait 0.4
+film start 038-brute/1-run 20
+debug act run @8,9
+until anim Brute Run 3
+wait 0.45
+film stop
+until settled 20
+expect body brute:0
+wait 0.6
+shot 038-brute/2-idle-1.jpg
+wait 1.33333
+shot 038-brute/2-idle-2.jpg
+wait 1.33333
+shot 038-brute/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 038-brute/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Brute @8,10
+until body brute:0 10
+cam first 0 24 80
+wait 0.6
+film start 038-brute/5-attack 9
+wait 0.12
+debug act attack
+until anim Brute Attack 3
+wait 0.95
+film stop
+debug place Brute @8,9
+until body brute:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 038-brute/6-die-1.jpg
+wait 0.5
+shot 038-brute/6-die-2.jpg
+# ---- 39 Armoured brute
+say 039-armoured-brute
+debug place ArmoredBrute @8,6
+until body brute:1 10
+cam first 0 18 60
+wait 0.4
+film start 039-armoured-brute/1-run 20
+debug act run @8,9
+until anim ArmoredBrute Run 3
+wait 0.45
+film stop
+until settled 20
+expect body brute:1
+wait 0.6
+shot 039-armoured-brute/2-idle-1.jpg
+wait 1.33333
+shot 039-armoured-brute/2-idle-2.jpg
+wait 1.33333
+shot 039-armoured-brute/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 039-armoured-brute/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place ArmoredBrute @8,10
+until body brute:1 10
+cam first 0 24 80
+wait 0.6
+film start 039-armoured-brute/5-attack 9
+wait 0.12
+debug act attack
+until anim ArmoredBrute Attack 3
+wait 0.95
+film stop
+debug place ArmoredBrute @8,9
+until body brute:1 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 039-armoured-brute/6-die-1.jpg
+wait 0.5
+shot 039-armoured-brute/6-die-2.jpg

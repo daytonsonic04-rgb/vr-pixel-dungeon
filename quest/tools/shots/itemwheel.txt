@@ -1,0 +1,149 @@
+# The right stick pressed once: the six quickslots as a wheel. Tilting chooses, letting the stick go back uses; then it is aimed as always.
+# FAILS IF: pressing does not open it or it does not stay, another press or B does not close it or uses something, a press in the middle of a
+# turn opens it, letting go over the stones does not ask for a target, the stone is not thrown where the hand points, food is not eaten,
+# the wand skips its "Confirm" or does not hit.
+# LOOK, wrong is: the wheel out of view, in a wall or behind a panel; the chosen field not lit, or another than the stick points to;
+# wrong pictures or numbers; the view turned by the tilt;
+# the hot bar, the ring, the log or "Confirm" gone while the killed one fades (i06, i07).
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+wait 1
+debug god on
+debug give Food 1 2
+debug give WandOfFrost 1 3
+debug spawn Brute @+0,+3
+wait 1
+mark
+cam first 180 10
+hand left -0.15 1.3 0.35
+aim left ahead 175 5
+hand right 0.22 1.15 0.35 180 5
+wait 0.5
+# it stays open when the press is let go, and another press closes it
+click right stick
+wait 1
+expect wheel items
+shot i01-open
+click right stick
+wait 0.5
+expect wheel closed
+expect targeting off
+# a thumb that is turning does not open it
+stick right 0 1
+wait 0.5
+click right stick
+wait 0.3
+expect wheel closed
+expect targeting off
+stick right 0 0
+wait 0.3
+# B closes it, and letting the stick go means nothing any more
+click right stick
+wait 0.2
+stick right 0 1
+wait 0.3
+click right secondary
+wait 0.2
+expect wheel closed
+stick right 0 0
+wait 0.5
+expect targeting off
+expect window none
+# the stones, in the first slot
+click right stick
+wait 0.2
+stick right 0 1
+wait 0.3
+shot i02-stones
+stick right 0 0
+until targeting 5
+wait 0.4
+expect wheel closed
+expect hints aim Throw
+aim right char Brute
+wait 0.5
+expect aims arc
+shot i03-aim
+click right trigger
+ticks 6
+shot i04-flying
+wait 1
+until ready
+expect targeting off
+expect moved 0 0
+# food needs no target
+click right stick
+wait 0.2
+stick right 0.87 -0.5
+wait 0.3
+shot i05-food
+stick right 0 0
+wait 2
+until ready
+expect log delicious
+# the wand: a target, "Confirm", the shot
+debug kill
+debug spawn Brute @+0,+2
+wait 1
+click right stick
+wait 0.2
+stick right 0 -1
+wait 0.3
+shot i06-wand
+stick right 0 0
+until targeting 5
+wait 0.4
+# before the eyes, so that "Confirm" is in the picture; the killed Brute still fades in the next cell
+hand right -0.2 1.3 -0.5 180 5
+aim right char Brute
+wait 0.5
+click right trigger
+until confirm 3
+wait 0.3
+expect window none
+shot i07-confirm
+click right trigger
+wait 0.5
+until ready
+expect confirm off
+expect char Brute 39
+shot i08-shot
+# on the tabletop as well
+click left stick
+wait 2
+expect mode Diorama
+click right stick
+wait 0.3
+expect wheel items
+shot i09-tabletop
+click right stick
+wait 0.4
+expect wheel closed
+# one shuriken, in the fifth slot: bright while he has it, thrown away it is as faint as in the hot bar, picked up again it is bright
+# LOOK, wrong is: an item in the wheel greyer than the same one in the hot bar, or the thrown one in i11 not as faint as there
+click left stick
+wait 2
+debug kill
+debug give Shuriken 1 4
+wait 2
+until ready
+cam first 180 10
+click right stick
+wait 0.3
+shot i10-has
+stick right -0.87 -0.5
+wait 0.3
+stick right 0 0
+until targeting 5
+wait 0.4
+aim right cell +0 +2
+wait 0.4
+click right trigger
+wait 1.5
+until ready
+click right stick
+wait 0.3
+shot i11-thrown

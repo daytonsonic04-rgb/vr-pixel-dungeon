@@ -48,7 +48,7 @@ public abstract class UiPanel {
 	public bool Accepts(int hand) => Shown && !Passive && hand != ExcludedHand;
 
 	/// Pixel under a ray, whether or not it is inside the bounds.
-	public bool Project(Vector3 rayPos, Vector3 rayDir, out Vector2 px, out float distance) {
+	public virtual bool Project(Vector3 rayPos, Vector3 rayDir, out Vector2 px, out float distance) {
 		bool hit = Sheet.Sheet.Raycast(Pose.ToLocal(rayPos), Pose.DirToLocal(rayDir), out var at, out distance);
 		px = hit ? Sheet.ToPixels(at) : default;
 		return hit;
@@ -61,7 +61,7 @@ public abstract class UiPanel {
 		return Sheet.ToPixels(new Vector2(u.x, u.y));
 	}
 
-	public Vector3 PointAt(Vector2 px, float depth = 0) => Pose.ToParent(Sheet.PixelPoint(px.x, px.y, depth));
+	public virtual Vector3 PointAt(Vector2 px, float depth = 0) => Pose.ToParent(Sheet.PixelPoint(px.x, px.y, depth));
 }
 
 /// Finds what each hand points at or touches, and turns trigger and finger into press, drag and release. A press stays

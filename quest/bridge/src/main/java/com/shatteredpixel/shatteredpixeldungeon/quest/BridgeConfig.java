@@ -27,6 +27,13 @@ public class BridgeConfig {
 	public int surfaceHeight = 800;
 	public float density = 1f;
 
+	/** where pictures go that the player wants to keep; null if there is no such place */
+	public Pictures pictures;
+
+	public interface Pictures {
+		void save( String name, byte[] png ) throws java.io.IOException;
+	}
+
 	public BridgeConfig( int port, String token, boolean debug ) {
 		this.port = port;
 		this.token = token == null ? "" : token;

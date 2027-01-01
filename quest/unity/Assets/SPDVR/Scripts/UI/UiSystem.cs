@@ -20,7 +20,7 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 	public override int Order => 400;
 
 	// drawing order, within the overlay queues; the surface panels take 4000..4099
-	const int QShade = 3990, QWrist = 4120, QMessage = 4200, QKeyboard = 4300, QSettings = 4320, QCard = 4330, QConnection = 4340, QWheel = 4400;
+	const int QShade = 3990, QMap = 3960, QDirections = 4034, QWrist = 4120, QMessage = 4200, QKeyboard = 4300, QSettings = 4320, QCard = 4330, QConnection = 4340, QWheel = 4400;
 	/// The drawing order of pointers: above every panel.
 	public const int QMarks = 4900;
 	const float MinShare = 0.3f, WallMargin = 0.07f;
@@ -41,8 +41,10 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 	/// For what appears for a moment and has to be seen: the prompt, toasts, banners, the boss. The rest of the HUD may stay
 	/// far behind the look, so that one can turn to it.
 	readonly LazyFollow glanceFollow = new LazyFollow();
+	/// The hot bar: with the other panels, but never so far aside that it is out of view.
 	readonly LazyFollow hudFollow = new LazyFollow { YawDeadZone = HudYawDeadZone, DistanceDeadZone = 0.3f, Patience = 0.4f, SmoothTime = 0.35f };
-	readonly LazyFollow windowFollow = new LazyFollow { YawDeadZone = 55, DistanceDeadZone = 0.45f, Patience = 0.5f, SmoothTime = 0.35f };
+	/// Windows stay where they opened; only one that is out of view altogether comes along.
+	readonly LazyFollow windowFollow = new LazyFollow { YawDeadZone = 90, DistanceDeadZone = 0.45f, Patience = 0.5f, SmoothTime = 0.35f };
 	readonly LazyFollow menuFollow = new LazyFollow { YawDeadZone = 75, DistanceDeadZone = 0.8f, Patience = 1.2f, SmoothTime = 0.5f };
 	readonly TransitionLogic transition = new TransitionLogic();
 	readonly PlayerDiff diff = new PlayerDiff();
@@ -54,14 +56,16 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 	TargetPrompt prompt;
 	SystemBar bar;
 	WristFeedback feedback;
+	WandLabel wandLabel;
+	DirectionIcons directions;
+	MiniMap map;
 	WheelView wheelView;
-	QuickWheel ownWheel, sharedWheel;
+	QuickWheel wheel; // the controls' own
 	HeadShade shade;
 	Lobby lobby;
 	readonly PointerMarks[] marks = new PointerMarks[2];
 
 	bool layoutDirty = true, hadFront, wasConnected, everConnected, raysElsewhere, gripTaken;
-	bool wheelReady;
 	float searchIn;
 	float windowShare = 1, saveIn = -1, checkIn = 1;
 	string saved = "", settingsFile;
@@ -80,11 +84,13 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 	public ControlsCard ControlsBoard => card;
 	public TargetPrompt Prompt => prompt;
 	public SystemBar Bar => bar;
+	public DirectionIcons Directions => directions;
+	public MiniMap Map => map;
 	public Action SelfPressed { private get; set; }
+	public Action<int> CellPressed { private get; set; }
 	public Action RecentrePressed { private get; set; }
 	void OnRecentre() { RecentrePressed?.Invoke(); Recentre(); }
 	public ConnectionPanel ConnectionBoard => connection;
-	public bool HandlesWheel { get; set; } = true;
 
 	bool InDungeon => State.Connected && State.Scene.InGame && State.Scene.WorldVisible;
 	bool Diorama => world != null && world.Mode == ViewMode.Diorama;
@@ -107,6 +113,8 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 		Ctx.Ui.Resized.Add(OnResized);
 		State.SceneChanged.Add(OnScene);
 		State.LevelChanged.Add(l => { diff.Reset(); if (InDungeon) Cut(); });
+		State.CellsChanged.Add(c => map?.Changed(c));
+		State.CustomTilesChanged.Add(() => map?.CustomChanged());
 		State.Reset.Add(OnReset);
 		State.PlayerChanged.Add(OnPlayer);
 		State.EventRaised.Add(OnEvent);
@@ -127,8 +135,10 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 		card = new ControlsCard(root, CloseControls, QCard) { Haptic = Haptic };
 		bar = new SystemBar(root, OnSelf, OpenControls, OpenSettings, OnRecentre, QWrist) { Haptic = Haptic };
 		feedback = new WristFeedback(root, QWrist + 4);
+		wandLabel = new WandLabel(root, QWrist + 5);
+		directions = new DirectionIcons(root, Ctx.Textures, QDirections) { Haptic = Haptic, Pressed = OnCell };
 		wheelView = new WheelView(root, Ctx.Textures, QWheel);
-		ownWheel = new QuickWheel();
+		map = new MiniMap(rig.Camera.transform, Ctx.Textures, QMap);
 		shade = new HeadShade(rig.Camera.transform, QShade);
 		lobby = new Lobby(root);
 		for (int i = 0; i < 2; i++) marks[i] = new PointerMarks(root, QMarks);
@@ -147,8 +157,8 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 
 	void ApplySettings() {
 		Settings.Sanitize();
-		AudioListener.volume = Settings.Volume;
-		if (effects != null) { effects.EdgeWarnings = Settings.Warnings; effects.Compass = Settings.Compass; }
+		AudioListener.volume = Application.isBatchMode && !Application.isEditor ? 0 : Settings.Volume; // test runs are silent
+		if (effects != null) { effects.EdgeWarnings = Settings.Warnings; effects.EnemyArrows = !Settings.Directions; effects.Compass = Settings.Compass; }
 		if (world != null && world.Mode != Settings.View) world.Mode = Settings.View;
 		layout.Distance = Settings.PanelDistance;
 		layout.Size = Settings.PanelSize;
@@ -238,7 +248,9 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 		if (layoutDirty) { layoutDirty = false; Layout(); }
 		Follow(dt);
 		Place(dt);
-		Wheel();
+		if (wheel == null) wheel = Ctx.Get<QuickWheel>();
+		PlaceDirections(dt);
+		PlaceMap();
 		Point(dt);
 
 		transition.Update(Built(), dt);
@@ -248,7 +260,7 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 		settingsPanel.Tick();
 		bar.Set(InDungeon, State.Targeting.Active);
 		card.Tick(Settings.Controls.LeftHanded);
-		wheelView.Tick(sharedWheel != null ? sharedWheel : ownWheel, State.Player);
+		wheelView.Tick(wheel, State.Player);
 		WatchSettings(dt);
 	}
 
@@ -263,7 +275,7 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 		if (State.Level == null || State.Hero == null || sinceCut++ < 2) return built = false;
 		terrain = terrain ?? Ctx.Get<World.ITerrain>();
 		actors = actors ?? Ctx.Get<Actors.IActors>();
-		return built = built || (terrain == null || terrain.Settled) && (actors == null || actors.Pending == 0);
+		return built = built || (terrain == null || terrain.Settled) && (actors == null || actors.Awaited == 0);
 	}
 
 	public override void LateUpdate(float dt) {
@@ -271,6 +283,9 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 		// the hands have their final pose for this frame now
 		PlaceWrist(dt);
 		feedback.Tick(new UiPose(wristPose.ToParent(new Vector3(0, wristHeight + 0.012f, 0)), wristPose.Rot), wristShown, dt);
+		var armed = Settings.Controls.LeftHanded ? rig.Left : rig.Right;
+		wandLabel.Tick(InDungeon && State.WandAsks >= 0, rig.Root.InverseTransformPoint(armed.Position),
+			rig.Root.InverseTransformDirection(armed.AimRotation * Vector3.forward), head);
 	}
 
 	/// Heading that stays sensible when one looks straight up or down.
@@ -302,8 +317,6 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 	void Layout() {
 		layout.Diorama = Diorama;
 		layoutDiorama = layout.Diorama;
-		layout.Choosing = State.Hints.ChoosingItem;
-		if (layout.Choosing && Mathf.Abs(Mathf.DeltaAngle(headYaw, hudFollow.Yaw)) > 20) hudFollow.Clear(); // the pane comes before the eyes
 		if (State.Connected) layout.Build(State.Regions, Ctx.Ui.Width, Ctx.Ui.Height, InDungeon);
 		else { layout.Panels.Clear(); layout.Covers.Clear(); }
 
@@ -346,13 +359,14 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 	}
 
 	void Follow(float dt) {
-		if (Diorama != layoutDiorama || State.Hints.ChoosingItem != layout.Choosing) layoutDirty = true;
+		if (Diorama != layoutDiorama) layoutDirty = true;
 		hudFollow.Update(headYaw, head, dt);
 		glanceFollow.Update(headYaw, head, dt);
 		windowFollow.Update(headYaw, head, dt);
 		if (menuFollow.Update(headYaw, head, dt)) lobby.Face(menuFollow.Yaw, menuFollow.Pos);
 	}
 
+	LazyFollow FollowOf(RegionKind k) => Glance(k) ? glanceFollow : hudFollow;
 	static bool Glance(RegionKind k) => k == RegionKind.Toast || k == RegionKind.Banner || k == RegionKind.BossBar;
 
 	/// The place windows and the client's own large panels refer to.
@@ -378,12 +392,17 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 			float at = windowShare;
 			bool hud = s.Place.Anchor == UiAnchor.Hud;
 			if (hud) {
-				at = s.Share = Ease(s.Share, walls ? Room(s, Glance(s.Place.Kind) ? glanceFollow : hudFollow, s.Place.Distance) : 1, dt);
+				at = s.Share = Ease(s.Share, walls && !s.Place.Locked ? Room(s, FollowOf(s.Place.Kind), s.Place.Distance) : 1, dt);
 			}
-			var f = !hud ? Front : Glance(s.Place.Kind) ? glanceFollow : hudFollow;
-			s.SetPose(PanelLayout.PoseOf(s.Place, f.Yaw, f.Pos, s.Place.Distance * at), at);
-			// the tags hang where the weapon is held; its blade must not hide them
-			s.Draw.Over = Diorama || at < 0.999f || s.Place.Kind == RegionKind.Tag;
+			s.Draw.Over = true; // nothing of the dungeon hides the interface, however near it is
+			if (s.Place.Locked) {
+				var turned = Quaternion.Inverse(rig.Root.rotation) * rig.Camera.transform.rotation;
+				var on = PanelLayout.PoseOf(s.Place, 0, Vector3.zero, s.Place.Distance);
+				s.SetPose(new UiPose(head + turned * on.Pos, turned * on.Rot), 1, rig.Camera.transform, on);
+			} else {
+				var f = !hud ? Front : FollowOf(s.Place.Kind);
+				s.SetPose(PanelLayout.PoseOf(s.Place, f.Yaw, f.Pos, s.Place.Distance * at), at);
+			}
 			float want = 1;
 			// the log steps back while the wrist is held up before it
 			if (s.Place.Kind == RegionKind.Log && wristShown) {
@@ -408,7 +427,7 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 		bool aiming = InDungeon && State.Targeting.Active && !layout.HasWindow;
 		if (!aiming && prompt.Shown) router.Forget(prompt);
 		prompt.Set(aiming, State.Targeting.Prompt, State.Targeting.MaxRange, Settings.Controls.LeftHanded);
-		if (aiming) PlaceOwn(prompt, glanceFollow.Yaw, Diorama ? 5 : PromptPitch, Diorama ? 1.2f : PromptDistance, glanceFollow.Pos, walls);
+		if (aiming) PlaceOwn(prompt, glanceFollow.Yaw + (Diorama ? 0 : PromptYaw), Diorama ? 5 : PromptPitch, Diorama ? 1.2f : PromptDistance, glanceFollow.Pos, walls);
 		if (!InDungeon && !connection.Shown && State.Connected && layout.Panels.Count > 0) {
 			var p = layout.Panels[0];
 			bar.Show(!settingsPanel.Shown && transition.Lobby && !keyboard.Shown);
@@ -421,7 +440,7 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 	}
 
 	/// Over the view of the floor and whoever is aimed at, under the boss's health.
-	public const float PromptPitch = 12.5f, PromptDistance = 0.95f;
+	public const float PromptYaw = 9, PromptPitch = 12.5f, PromptDistance = 0.95f; // right of the mini map
 
 	void PlaceOwn(WidgetPanel p, float yaw, float pitch, float distance, Vector3 eye, bool walls) {
 		var pose = new UiPose(eye + UiPose.Dir(yaw, pitch) * distance, UiPose.Look(yaw, pitch));
@@ -451,6 +470,87 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 	static float Ease(float now, float to, float dt) {
 		if (to < now) return Mathf.Max(to, now - dt * 6);
 		return to - now < 0.02f && to < 1 ? now : Mathf.Min(to, now + dt * 1.2f);
+	}
+
+	// ---------------------------------------------------------------- the direction icons
+
+	Vector3 ringPos;
+	Quaternion ringTilt = Quaternion.identity;
+	float ringPitch = -32.5f;
+
+	/// A ring around the head, right over the hot bar: under whoever stands before the player, and out of the way of his blows.
+	void PlaceDirections(float dt) {
+		if (State.Level == null || State.Hero == null || world == null) { HideDirections(); directions.Finder.Clear(); return; }
+		if (Diorama) { // the eye is somewhere over the table
+			HideDirections();
+			directions.Finder.Collect(State, Coords.CellCentre(State.Hero.Cell, State.Level.Width), 0);
+			return;
+		}
+		// Fixed in the view like the hot bar, but that it turns under the head: each stands where its thing is.
+		ringPos = head;
+		ringTilt = Quaternion.Inverse(rig.Root.rotation) * rig.Camera.transform.rotation * Quaternion.Inverse(Quaternion.Euler(0, headYaw, 0));
+		float heading = UiPose.YawOf(world.Root.InverseTransformDirection(rig.Root.forward));
+		directions.Finder.Collect(State, ToWorld(ringPos), hudFollow.Yaw + heading);
+		if (!Settings.Directions || !InDungeon || Modal || WheelOpen || State.Hints.ChoosingItem || transition.Dark) { HideDirections(); return; }
+
+		// the panels follow the head in their own way: where they are now, seen from the middle of the ring
+		directions.Covers.Clear();
+		float bar = PanelLayout.BarPitch, over = float.MinValue;
+		for (int i = 0; i < surface.Count; i++) {
+			var s = surface[i];
+			if (!s.Used || !s.Shown || s.Place.Anchor != UiAnchor.Hud || s.Place.Kind == RegionKind.Log && s.Draw.Fade < 0.5f) continue;
+			var c = Seen(s);
+			if (s.Place.Kind == RegionKind.Toolbar) { bar = c.w; directions.Bar = c; } else directions.Covers.Add(c);
+			if (s.Place.Kind == RegionKind.InventoryPane) over = c.w;
+		}
+		// over the inventory while that is open; what is out of view stays low, beside it
+		float pitch = Mathf.Max(bar, over) + 0.3f + DirectionIcons.Below;
+		ringPitch = directions.Shown ? ringPitch + (pitch - ringPitch) * (1 - Mathf.Exp(-dt * 6)) : pitch;
+		directions.Ring.Raised = Mathf.Max(0, ringPitch - (bar + 0.3f + DirectionIcons.Below));
+		directions.Aiming = State.Targeting.Active;
+		directions.ExcludedHand = Settings.Controls.LeftHanded ? 1 : 0; // that hand hangs low and its trigger means something else
+		if (directions.Room == null) directions.Room = RingRoom;
+		directions.Through = true;
+		directions.Show(true);
+		directions.Tick(ringPos, headYaw, heading, ringPitch, dt, ringTilt);
+	}
+
+	/// On the tabletop the whole floor lies there already; and it never stands before a window.
+	void PlaceMap() {
+		if (Settings.MiniMap && InDungeon && State.Level != null) map.Work(State);
+		if (!Settings.MiniMap || !InDungeon || Diorama || Modal || WheelOpen || transition.Dark || State.Level == null || State.Hero == null || world == null) { map.Hide(); return; }
+		map.Tick(State, headYaw + UiPose.YawOf(world.Root.InverseTransformDirection(rig.Root.forward)));
+	}
+
+	void HideDirections() {
+		if (directions.Shown) router.Forget(directions);
+		directions.Show(false);
+	}
+
+	/// Smallest and largest yaw, smallest and largest pitch of a panel.
+	Vector4 Seen(SurfacePanel s) {
+		var b = s.Bounds;
+		var level = Quaternion.Inverse(ringTilt);
+		float mid = UiPose.YawOf(level * (s.PointAt(new Vector2(b.X + b.W * 0.5f, b.Y + b.H * 0.5f)) - ringPos));
+		var r = new Vector4(float.MaxValue, float.MinValue, float.MaxValue, float.MinValue);
+		for (int y = 0; y <= 1; y++) for (int x = 0; x <= 4; x++) {
+			Vector3 d = level * (s.PointAt(new Vector2(b.X + b.W * x * 0.25f, b.Y + b.H * y)) - ringPos);
+			float yaw = mid + LazyFollow.Wrap(UiPose.YawOf(d) - mid), pitch = UiPose.PitchOf(d);
+			r.x = Mathf.Min(r.x, yaw); r.y = Mathf.Max(r.y, yaw); r.z = Mathf.Min(r.z, pitch); r.w = Mathf.Max(r.w, pitch);
+		}
+		return r;
+	}
+
+	float RingRoom(float yaw, float pitch) {
+		Vector3 eye = ToWorld(ringPos), to = ToWorld(ringPos + ringTilt * UiPose.Dir(yaw, pitch) * DirectionIcons.Distance) - eye;
+		float length = to.magnitude, margin = (WallMargin + 0.03f) / world.CellSize, clear = WallProbe.Clear(State.Level, eye, to / length, length + margin);
+		// the same measure as for the panels: along the slanted way down to the icon
+		return clear >= length + margin ? 1 : Mathf.Max(0.45f, (clear - margin) / length);
+	}
+
+	void OnCell(int cell) {
+		if (CellPressed != null) CellPressed(cell);
+		else Ctx.Client.HandleCell(cell);
 	}
 
 	// ---------------------------------------------------------------- the wrist
@@ -487,7 +587,7 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 		// quieter while one looks elsewhere
 		Vector3 look = Quaternion.Inverse(rig.Root.rotation) * rig.Camera.transform.forward;
 		float want = Mathf.Lerp(1f, 0.45f, Mathf.InverseLerp(28, 45, Vector3.Angle(look, at - eye)));
-		if (WheelOpen) want = 0; // it opens around the same hand
+		if (WheelOpen) want = 0;
 		for (int i = 0; i < surface.Count; i++) {
 			var s = surface[i];
 			if (!s.Used || s.Place.Anchor != UiAnchor.Wrist) continue;
@@ -530,6 +630,7 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 			if (keyboard.Shown) touchable.Add(keyboard);
 			if (prompt.Shown) touchable.Add(prompt);
 			if (bar.Shown) touchable.Add(bar);
+			if (directions.Shown) touchable.Add(directions);
 			for (int i = 0; i < surface.Count; i++) {
 				var s = surface[i];
 				if (!s.Used) continue;
@@ -541,62 +642,36 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 		var right = Read(rig.Right);
 		router.Update(left, right, touchable, dt);
 		CardGivesWay(Settings.Controls.LeftHanded ? right : left);
-		for (int h = 0; h < 2; h++) marks[h].Tick(router.Hands[h], head, h == 0 ? left.RayPos : right.RayPos, rig.IsXR && !raysElsewhere && sharedWheel == null); // InteractionSystem draws the beams itself
-	}
-
-	void Wheel() {
-		if (!wheelReady) { wheelReady = true; sharedWheel = Ctx.Get<QuickWheel>(); if (sharedWheel != null) HandlesWheel = false; }
-		if (!HandlesWheel) { if (ownWheel.Open) ownWheel.Close(); return; }
-		bool leftOff = !Settings.Controls.LeftHanded;
-		var off = leftOff ? rig.Left : rig.Right;
-		var weapon = leftOff ? rig.Right : rig.Left;
-		var hand = Controller(off);
-		if (!ownWheel.Open) {
-			// on the tabletop both grips together move the model
-			if (off.Grip.Down && InDungeon && !Modal && State.Player.Valid && !(Diorama && weapon.Grip.Held)) {
-				ownWheel.Show(hand, head, State.Player.QuickSlots.Count);
-				Haptic(leftOff ? 0 : 1, 0.25f, 0.02f);
-			}
-			return;
-		}
-		if (!InDungeon || Diorama && weapon.Grip.Held) { ownWheel.Close(); return; }
-		if (ownWheel.Aim(hand)) Haptic(leftOff ? 0 : 1, 0.2f, 0.01f);
-		int chosen = ownWheel.Selected, slots = State.Player.QuickSlots.Count;
-		if (off.Trigger.Down && chosen >= 0 && chosen < slots) {
-			ownWheel.Close();
-			Ctx.Client.QuickSlot(chosen, true);
-		} else if (!off.Grip.Held) {
-			ownWheel.Close();
-			if (chosen < 0) return;
-			if (chosen < slots) Ctx.Client.QuickSlot(chosen, false);
-			else Run(QuickWheel.Outer[chosen - slots].Action);
-		}
-	}
-
-	void Run(string action) {
-		if (action == QuickWheel.OpenSettings) OpenSettings();
-		else if (action == QuickWheel.Recentre) Recentre();
-		else if (action == QuickWheel.OpenControls) OpenControls();
-		else if (action == QuickWheel.OnSelf) OnSelf();
-		else if (!string.IsNullOrEmpty(action)) Ctx.Client.TapAction(action);
-	}
-
-	HandInput Controller(HandState h) {
-		var i = Read(h);
-		return new HandInput {
-			Tracked = i.Tracked, Position = i.Pos, Rotation = i.Rot, AimOrigin = i.RayPos, AimDirection = i.RayDir, Stick = i.Stick,
-			Trigger = h.TriggerValue, Grip = h.GripValue
-		};
+		for (int h = 0; h < 2; h++) marks[h].Tick(router.Hands[h], head, h == 0 ? left.RayPos : right.RayPos, rig.IsXR && !raysElsewhere && wheel == null); // InteractionSystem draws the beams itself
 	}
 
 	// ---------------------------------------------------------------- for the controls
 
-	public bool WheelOpen => ownWheel != null && ownWheel.Open || sharedWheel != null && sharedWheel.Open;
+	public bool WheelOpen => wheel != null && wheel.Open;
 	/// The game's menu for a cell, which closes when the pointer leaves it.
 	bool MenuOpen => InDungeon && layout.HasMenu;
 	public bool Modal => !InDungeon || layout.HasWindow || MenuOpen || settingsPanel.Shown || card.Shown || keyboard.Shown || connection.Shown;
+	/// The hero may walk although a window is open: the menu and the settings are not part of the game.
+	public bool MayWalk {
+		get {
+			if (!InDungeon || MenuOpen || card.Shown || keyboard.Shown || connection.Shown || State.Targeting.Active) return false;
+			bool any = settingsPanel.Shown;
+			for (int i = 0; i < State.Regions.Count; i++) {
+				if (State.Regions[i].Kind != RegionKind.Window) continue;
+				if (State.Regions[i].ClassName != "WndGame" && State.Regions[i].ClassName != "WndSettings") return false;
+				any = true;
+			}
+			return any;
+		}
+	}
 	public bool Blocks(Hand hand) => rig == null || Modal || WheelOpen || router.Hands[(int)hand].Over != null;
 	public bool UsesStick(Hand hand) => router.UsesStick((int)hand);
+	/// The menu and the room around it go the other way. Whoever has turned far past it gets it back before him, as with his head.
+	public void TurnInMenu(float degrees) {
+		if (InDungeon) return;
+		menuFollow.Turn(-degrees);
+		lobby.Face(menuFollow.Yaw, menuFollow.Pos);
+	}
 	public float BeamLength(Hand hand) {
 		var s = router.Hands[(int)hand];
 		return s.Over == null ? -1 : s.Distance;
@@ -689,7 +764,7 @@ public sealed class UiSystem : GameSystem, IUiPicker, IVrUi {
 		SaveSettings();
 		foreach (var s in surface) s.Draw.Dispose();
 		keyboard.Dispose(); settingsPanel.Dispose(); card.Dispose(); connection.Dispose(); prompt.Dispose(); bar.Dispose();
-		feedback.Dispose(); wheelView.Dispose(); shade.Dispose(); lobby.Dispose();
+		feedback.Dispose(); wandLabel.Dispose(); directions.Dispose(); wheelView.Dispose(); shade.Dispose(); lobby.Dispose();
 		foreach (var m in marks) m.Dispose();
 	}
 }

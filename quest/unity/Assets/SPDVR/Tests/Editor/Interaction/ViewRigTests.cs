@@ -24,6 +24,44 @@ public class ViewRigTests {
 		Assert.AreEqual(1.15f, Eyes(false), 0.02f);
 	}
 
+	// FAILS IF: on a walk of 1 to 20 cells, straight or round a corner, the hero counts as to be seen though the view never goes black,
+	// or not from the first frame on though it does; or still does when he has arrived; or a walk to nowhere does.
+	[Test] public void TheHeroIsOnlySeenOnWaysThatGoBlack([Values(0.1f, 0.107f, 0.16f, 0.3f)] float step, [Values] bool corner) {
+		int shown = 0, hidden = 0, missed = 0;
+		for (int length = 1; length <= 20; length++) {
+			var w = corner ? Maps.Make("############", "#@.........#", "##########.#", "##########.#", "##########.#", "##########.#", "##########.#", "##########.#", "##########.#", "##########.#", "##########.#", "##########.#", "############")
+				: Maps.Make("#######################", "#@....................#", "#######################");
+			if (corner && length > 18) break;
+			var way = new System.Collections.Generic.List<int>();
+			for (int i = 1; i <= length; i++) way.Add(corner && i > 8 ? Maps.Cell(w, 10, i - 7) : Maps.Cell(w, 1 + i, 1));
+			var v = new ViewRig(); var s = new InteractionSettings(); var head = new Vector3(0, 1.6f, 0); float time = 1;
+			for (int i = 0; i < 100; i++) v.Update(w, s, head, Level, time += Dt, Dt);
+			w.ClickedCell = way[length - 1]; w.Clicks++;
+			bool black = false, first = false, always = true; int at = 0;
+			for (int i = 0; i < 700; i++) {
+				if (at < way.Count) {
+					var to = w.Centre(way[at]); w.HeroPosition = Vector3.MoveTowards(w.HeroPosition, to, (w.HeroPosition - to).magnitude > 0 ? Dt / step * (way[at] % w.Width != Mathf.FloorToInt(w.HeroPosition.x) && way[at] / w.Width != Mathf.FloorToInt(-w.HeroPosition.z) ? 1.414f : 1) : 0);
+					if (w.HeroPosition == to) w.HeroCell = way[at++];
+				}
+				v.Update(w, s, head, Level, time += Dt, Dt);
+				if (i == 0) first = v.LongWay;
+				if (v.Fade >= 1) black = true;
+				if (at < way.Count) always &= v.LongWay == first;
+			}
+			// the lengths at the limit may be taken for short ones; never the other way round
+			if (first) { Assert.IsTrue(black, $"{length} cells: seen, and it never went black"); shown++; }
+			else { hidden++; if (black) missed++; }
+			TestContext.WriteLine($"{length}: shown {first} black {black}");
+			Assert.IsTrue(always, $"{length} cells: changed on the way");
+			Assert.IsFalse(v.LongWay, "after the arrival");
+		}
+		if (step < 0.11f) Assert.LessOrEqual(missed, 1, "it went black and he was not seen");
+		Assert.Greater(shown, 5); Assert.Greater(hidden, 2);
+		var closed = Maps.Make("#######", "#@.#..#", "#######"); var rig = new ViewRig(); var set = new InteractionSettings();
+		rig.Update(closed, set, Vector3.up, Level, 1, Dt); closed.ClickedCell = Maps.Cell(closed, 5, 1); closed.Clicks++; rig.Update(closed, set, Vector3.up, Level, 1.1f, Dt);
+		Assert.IsFalse(rig.LongWay, "no way there");
+	}
+
 	/// Head position in cells of the level.
 	static Vector3 HeadCell(ViewRig v, Vector3 head) => v.Pose.TrackingToRoot(head);
 

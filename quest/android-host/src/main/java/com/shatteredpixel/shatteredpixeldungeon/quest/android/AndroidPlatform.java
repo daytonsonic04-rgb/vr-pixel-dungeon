@@ -139,6 +139,7 @@ class AndroidPlatform implements HostApplication.Platform {
 
 	@Override
 	public ApplicationListener createGame( HostApplication app ) {
+		launcher.pictures = new PictureFolder( context );
 		return launcher.create( app, this::unmeteredNetwork, backupFolder() );
 	}
 

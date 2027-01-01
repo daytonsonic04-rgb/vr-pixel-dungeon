@@ -1,0 +1,63 @@
+# The first trigger with the staff or an aimed wand at an enemy puts "Confirm" on it, the second shoots. No window.
+# FAILS IF: the first pull shoots or opens a window, the second does not shoot, B does not end it, or the aimed wand is not in the hand.
+# LOOK, wrong is: no "Confirm" at the wand, or it is unreadable, cut, covers the enemy or stays after the shot.
+until ui 60
+hands on
+debug newgame MAGE 12345
+until ingame 60
+until settled 60
+wait 1
+debug god on
+debug spawn Brute @+0,-2
+wait 1
+hand left -0.15 1.3 0.35
+aim left ahead -5 5
+cam first 0 10
+aim right char Brute
+wait 0.5
+click right trigger
+until confirm 3
+wait 0.4
+expect window none
+expect char Brute 40
+shot w1-confirm
+click right trigger
+ticks 8
+shot w2-bolt
+until ready
+expect char Brute 39
+expect confirm off
+expect window none
+debug give WandOfFrost 1 3
+wait 1
+slot 3
+until targeting
+wait 0.5
+expect weapon frost
+aim right char Brute
+wait 0.5
+click right trigger
+until confirm 3
+wait 0.4
+expect weapon frost
+expect window none
+shot w3-frost-confirm
+# B: nothing is shot, and the staff comes back
+click right secondary
+wait 0.8
+expect confirm off
+expect targeting off
+expect window none
+expect weapon staff
+# seen from above the label is at the hand as well
+debug spawn Rat @-1,+2
+wait 1
+click left stick
+wait 2
+expect mode Diorama
+aim right char Rat
+wait 0.5
+click right trigger
+until confirm 3
+wait 0.4
+shot w4-tabletop

@@ -17,6 +17,8 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.effects.BannerSprites;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.QuestScenes;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.QuestWands;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.QuestSprites;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Banner;
@@ -56,6 +58,7 @@ class Events implements Signal.Listener<String> {
 	private float pickup;
 	private Visual fader;
 	private boolean bossSlain;
+	private int wandAsks = -1;
 
 	Events( BridgeAudio audio ) {
 		this.audio = audio;
@@ -67,6 +70,7 @@ class Events implements Signal.Listener<String> {
 			listening = present;
 		}
 		hero = null;
+		wandAsks = -1;
 	}
 
 	/** false if the client has stopped to take anything */
@@ -180,6 +184,10 @@ class Events implements Signal.Listener<String> {
 			}
 			shake = time;
 		}
+		CellSelector selector = parts == null ? null : QuestScenes.selector();
+		int asks = selector == null ? -1 : QuestWands.asksAbout( selector.listener );
+		if (asks != wandAsks) add( "wandAsks", asks, 0, "" );
+		wandAsks = asks;
 		if (parts == null) return;
 
 		if (main != null) {

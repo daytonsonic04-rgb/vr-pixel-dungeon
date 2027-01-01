@@ -1,0 +1,26 @@
+# A barrel and a statue right before the hero; he points through them at the floor on the other side and is led round them.
+# FAILS IF: one click does not bring him there.
+# LOOK, wrong is: no mark on the floor behind the barrel.
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+until shown 30
+wait 1
+debug god on
+debug terrain 33 @+0,-1
+debug terrain 25 @+1,-1
+wait 1
+cam first 0 20 80
+hand left -0.3 1.0 0.3
+hand right 0.2 1.2 0.3
+aim right cell +0 -3
+wait 0.5
+shot b01-barrel
+mark
+click right trigger
+wait 1.5
+until ready
+expect moved 0 -3
+shot b02-there

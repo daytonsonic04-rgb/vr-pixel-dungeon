@@ -59,7 +59,7 @@ Test: `goto 10`, fight or `kill all` at each stage; the maze and arena appear an
 
 **A6. Radial menus cannot be operated by a pointer.** `SPD/ui/RadialMenu.java` captures the cursor and chooses from
 cursor movement or `ControllerHandler.rightStickPosition`. It opens from `quickslot_selector` and `inventory_selector`.
-Proposal: never send these two actions. The VR wheel (left grip) and the X button replace them. If one is opened anyway,
+Proposal: never send these two actions. The item wheel (right stick pressed in) and the X button replace them. If one is opened anyway,
 the bridge writes the ray direction to `rightStickPosition`, and B closes it.
 Test: send GameAction `inventory_selector`; the game must remain controllable.
 
@@ -170,7 +170,7 @@ CustomTiles has no alpha. Proposal: add `f32 alpha` and read the live Tilemap.
 Proposal: highlight mineable cells in a distinct colour, and accept a pickaxe swing at the wall in front.
 
 **C7. Quickslots.** The number shown depends on UI width; using a slot twice auto-aims at the last target; long press reassigns.
-Proposal: fixed UI width so that all 6 slots exist; wheel release = use, trigger while on the wheel = reassign, double release = auto-aim.
+Proposal: fixed UI width so that all 6 slots exist; item wheel: letting the stick go = use, again = auto-aim; holding the trigger on a slot of the hot bar = reassign.
 
 **C8. Tapping outside a window closes it** in 2D. Region quads have no outside. Proposal: B, and a trigger press on the world while a
 window is open, both send `back`. WndTextInput, WndHardNotification (countdown), WndStory (brief delay), WndResurrect and

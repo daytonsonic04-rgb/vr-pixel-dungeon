@@ -31,7 +31,7 @@ public final class QuestScenes {
 		public final Group terrain, customTiles, levelVisuals, customTerrain, levelWallVisuals, customWalls, ripples,
 				heaps, mobs, floorEmitters, emitters, effects, gases, spells, statuses, emoicons, overFogEffects,
 				checkedCells, targetedCells, healthIndicators;
-		public final Tilemap tiles, terrainFeatures, raisedTerrain, walls;
+		public final Tilemap tiles, occlusion, terrainFeatures, raisedTerrain, walls;
 		public final com.shatteredpixel.shatteredpixeldungeon.tiles.FogOfWar fog;
 		public final Gizmo menu, status, boss, log, toolbar, attack, loot, action, resume, inventory;
 
@@ -58,6 +58,7 @@ public final class QuestScenes {
 			targetedCells = part( s, "targetedCells" );
 			healthIndicators = part( s, "healthIndicators" );
 			tiles = part( s, "tiles" );
+			occlusion = part( s, "occlusion" );
 			terrainFeatures = part( s, "terrainFeatures" );
 			raisedTerrain = part( s, "raisedTerrain" );
 			walls = part( s, "walls" );

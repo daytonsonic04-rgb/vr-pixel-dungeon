@@ -75,6 +75,7 @@ public sealed class TargetPrompt : WidgetPanel {
 	const float W = 620, H = 84;
 	readonly int text, range;
 	int shown = int.MinValue;
+	string told, line; // the game's text, and what of it is shown
 
 	public TargetPrompt(Transform parent, Action cancel, int queue) : base("Targeting", parent, W, H, 0.5f / W, queue) {
 		text = Label(18, 10, 462, 40, "", 26, UiColors.Title);
@@ -86,7 +87,11 @@ public sealed class TargetPrompt : WidgetPanel {
 	public void Set(bool active, string prompt, int maxRange, bool leftHanded) {
 		Show(active);
 		if (!active) return;
-		SetText(text, string.IsNullOrEmpty(prompt) ? "Choose a place" : prompt);
+		if (line == null || told != prompt) { // one line; the first of two speaks of a button of the 2D game ("Press again to search")
+			told = prompt;
+			line = string.IsNullOrEmpty(prompt) ? "Choose a place" : prompt.Substring(prompt.LastIndexOf('\n') + 1);
+		}
+		SetText(text, line);
 		int now = maxRange * 2 + (leftHanded ? 1 : 0);
 		if (now != shown) {
 			shown = now;

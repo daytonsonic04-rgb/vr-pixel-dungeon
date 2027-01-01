@@ -39,10 +39,29 @@ Walls are 1.5 cells high.
   (smooth optional); right stick Y: scroll the hovered panel, otherwise zoom the diorama.
 - Swing the weapon hand (speed > 1.6 m/s, 0.45 s cooldown) with an enemy adjacent within 60 deg of the swing: attack it.
 - Throw gesture: during cell targeting, a trigger-held throwing motion picks the targeted cell; the ray always works too.
-- A: wait/search (tap = wait, hold = search). B: back/cancel. X: inventory. Y: rest until healed.
-- Menu button: game menu. Left stick click: view mode. Right stick click: examine mode.
-- Left grip held: the quickslot wheel (quickslots from StatePlayer), aim and release.
-- Physical pickup: grip near a heap in the hero's cell = pick it up.
+- A: wait one turn. B: back/cancel. X: inventory. Y: examine; held: search, as the original's magnifying glass.
+- Menu button: game menu. Left stick click: view mode.
+- Right stick pressed in once: the quickslots alone (QuickWheel), where the hand points but always in view. Tilt to
+  one (60 deg each, clockwise from the top), let the stick go back to the middle to use it. Another press, B or the menu button
+  close it. A stick that was already tilted has to come to the middle first; one that was turning does not open it. No turning, zooming or
+  scrolling from the press until the stick was back in the middle.
+- Right grip squeezed (past 0.75 of its way): examine; again: cancel. Not while the hand is fast, 0.3 s after that or 0.6 s
+  after a blow; a blow by a hand that closed just before, or is still closed, ends examining and lands. In the diorama a squeeze
+  under 0.25 s and 2 cm examines when let go, any other one drags the model.
+- Weapon trigger with a staff or an aimed wand in the hand, at an enemy: the first pull puts "Confirm" on the wand, the second shoots (QuestWands). Anything else, B or five seconds end it. A blow never asks. An aimed wand is shown in the hand.
+- Left grip: the long wait (rest until healed). (Until 1.3 it opened a wheel, and Y rested.)
+- Picking up: the trigger at one's own cell. Direction icons (a ring around the head, each where its thing is, with the distance in blocks): a click on their cell. Ghosts, shopkeepers and allies have one too, goods for sale do not; when there are many, all are drawn smaller. What is out of view waits in small circles at that side of the view, one for each thing, each with its distance, and can only be chosen after turning to it.
+- While only the game menu or the settings are open the hero still walks and turns with the sticks. Windows are drawn over
+  everything in the dungeon; they stay where they opened and only come along when the player has turned away from them.
+- Saving: after every turn (`TurnSaves` in the bridge, written by another thread and put in place between two steps), besides the original's own saves.
+- Whoever can be struck or, while aiming, is seen can be pointed at past a wall (`CellPicker.CastPastWalls`). Barrels, statues and the like do not stop the pointer on its way to a cell behind them (`InteractionWorld.Scenery`), unless one examines.
+- The well under a broken floor stands on a pillar half way down the chasm, so that one sees it from the edge.
+- Crystal doors are drawn see-through (`TerrainMesher.Glass`), as the original shows what is behind them.
+- Mini map: the original's own picture from above (its tiles, things, creatures and fog, in its drawing order; `LevelPicture`),
+  fixed to the head, upper left, all of the floor that is known, north up, the player as an arrow. Not on the tabletop,
+  nor while a window is open; it can be switched off in the VR settings.
+- The hot bar is there from the first moment (the original hides it until the first book was read). It is fixed in the view, low in the middle, with the inventory right above it and as wide (its button or X puts that away), and
+  the direction icons above both.
 - Haptics on hit, hurt, pickup, UI hover.
 
 ## UI

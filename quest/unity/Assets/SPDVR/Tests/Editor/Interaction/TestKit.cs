@@ -52,6 +52,8 @@ public sealed class Player : IInputSource {
 	public float HeadYaw, HeadPitch;
 	/// No controller is tracked, as while the headset's own menu is open.
 	public bool Blind;
+	/// The right controller alone is lost or asleep.
+	public bool RightLost;
 	/// Weapon rotation, and where both rays point, as pitch down and yaw in tracking space.
 	public Quaternion Grip = Quaternion.identity;
 	public Vector3 AimRight = new Vector3(0, -0.6f, 0.8f), AimLeft = new Vector3(0, 0, 1);
@@ -68,7 +70,7 @@ public sealed class Player : IInputSource {
 		F.Time += Dt;
 		F.HeadPosition = Jitter(Head);
 		F.HeadRotation = Geo.Euler(HeadPitch, HeadYaw);
-		F.Right.Tracked = F.Left.Tracked = !Blind;
+		F.Left.Tracked = !Blind; F.Right.Tracked = !Blind && !RightLost;
 		F.Right.Position = Jitter(RightHand); F.Left.Position = Jitter(LeftHand);
 		F.Right.Rotation = F.Left.Rotation = Grip;
 		F.Right.AimOrigin = F.Right.Position; F.Left.AimOrigin = F.Left.Position;
@@ -93,6 +95,8 @@ public sealed class FakeGame : IGameInput {
 	public int Hero;
 	public float BusyUntil = -1;
 	public bool Window, Targeting, Examining, Resting;
+	/// The window that is open is the menu or the settings.
+	public bool Menu;
 	public readonly List<int> Route = new List<int>();
 	public float StepTime = 0.1f, AttackTime = 0.35f;
 	public Action<Call> OnCall;
@@ -112,7 +116,7 @@ public sealed class FakeGame : IGameInput {
 	void Later(Action a) => inbox.Enqueue((Now + Lag, a));
 
 	public void HandleCell(int cell, int button = 0) { Note("cell", cell, button); Later(() => DoCell(cell, button)); }
-	public void Step(int dx, int dy) { Note("step", dx, dy); Later(() => { if (OwnReady && !Window) Go(Hero + dx + dy * Seen.Width); }); }
+	public void Step(int dx, int dy) { Note("step", dx, dy); Later(() => { if (OwnReady && (!Window || Menu)) Go(Hero + dx + dy * Seen.Width); }); }
 	/// Held keys: the original opens the inventory when its key is let go, or the quick bag after half a second.
 	public void GameAction(string name, bool pressed) {
 		if (pressed) { Note("action", 0, 1, name); Held.Add(name); } else { Note("release", 0, 0, name); Held.Remove(name); }
@@ -126,7 +130,7 @@ public sealed class FakeGame : IGameInput {
 	public bool QuickBag;
 	float bagDown = -1;
 	public void TapAction(string name) { Note("action", 0, 0, name); Later(() => DoAction(name)); }
-	public void QuickSlot(int slot, bool longPress = false) { Note("slot", slot, longPress ? 1 : 0); Later(() => { if (!OwnReady || Window) return; if (longPress) Window = true; else if (Targeting && slot == lastSlot) { Targeting = false; AutoAimed++; BusyUntil = Now + 0.4f; } else { Targeting = true; lastSlot = slot; } }); }
+	public void QuickSlot(int slot, bool longPress = false) { Note("slot", slot, longPress ? 1 : 0); Later(() => { if (!OwnReady || Window) return; if (longPress) Window = true; else if (Targeting && !Examining && slot == lastSlot) { Targeting = false; AutoAimed++; BusyUntil = Now + 0.4f; } else if (Targeting) Targeting = Examining = false; else { Targeting = true; lastSlot = slot; } }); }
 	public void PickUp() { Note("pickup"); Later(() => { if (OwnReady && !Window) { Seen.Heaps.RemoveAll(h => h.Cell == Hero); BusyUntil = Now + 0.2f; } }); }
 	public void Pointer(PointerPhase phase, float x, float y, int pointer = 0, int button = 0) => Note("pointer", (int)phase, button);
 	public void Scroll(float x, float y, float amount) => Note("scroll");
@@ -136,7 +140,8 @@ public sealed class FakeGame : IGameInput {
 	public void DebugCommand(string command) { }
 
 	void Stop() { Route.Clear(); Targeting = Examining = Resting = false; }
-	/// Uses of a slot while it is being aimed: the original then takes the last target.
+	/// Uses of a slot while it is being aimed: the original then takes the last target. While anything else waits for a cell
+	/// it only ends that and uses nothing (QuickSlotButton.onClick: !GameScene.cancel()).
 	public int AutoAimed;
 	int lastSlot = -1;
 	/// As the original: a click while he is busy, wherever it is, stops him.
@@ -188,11 +193,11 @@ public sealed class FakeGame : IGameInput {
 		}
 		Vector3 target = Seen.Centre(Hero);
 		heroAt = Vector3.MoveTowards(heroAt, target, 1.4142f / StepTime * Player.Dt);
-		bool ready = OwnReady, window = Window, aiming = Targeting, resting = Resting;
+		bool ready = OwnReady, window = Window, menu = Window && Menu, aiming = Targeting, resting = Resting;
 		int hero = Hero;
 		Vector3 at = heroAt;
 		outbox.Enqueue((now + Lag, () => {
-			Seen.Ready = ready; Seen.WindowOpen = Seen.GameWindow = window; Seen.Targeting = aiming; Seen.Resting = resting;
+			Seen.Ready = ready; Seen.WindowOpen = Seen.GameWindow = window; Seen.MayWalk = menu; Seen.Targeting = aiming; Seen.Resting = resting;
 			at.y = Mathf.Max(0, Seen.FloorAt(hero)); // as InteractionSystem.Refresh does
 			Seen.HeroCell = hero; Seen.HeroPosition = at; Seen.Tick++;
 		}));
@@ -214,6 +219,8 @@ public sealed class FakeUi : IUiControls {
 	public bool Blocks(Hand hand) => hand == Hand.Right ? BlocksRight : BlocksLeft;
 	public bool OnPanel(Hand hand) => !ModalOnly && Blocks(hand);
 	public bool UsesStick(Hand hand) => Stick;
+	public float Turned;
+	public void TurnInMenu(float degrees) { Turned += degrees; }
 	public bool ClickOutside() => Back();
 	public void OpenControls() { Cards++; OwnPanel = true; }
 	public bool Back() { bool b = OwnPanel; OwnPanel = false; return b; }

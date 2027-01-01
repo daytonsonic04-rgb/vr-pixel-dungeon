@@ -28,6 +28,8 @@ static class Program {
 
 	static int Main(string[] a) {
 		repo = SpriteManifest.FindRepo(Directory.GetCurrentDirectory());
+		if (a.Length > 2 && a[1] == "solids") return Solids(a[0], a.Skip(2).ToArray());
+		if (a.Length > 2 && a[1] == "film") return Film.Run(a[0], a[2], a.Length > 3 ? a[3] : null, a.Length > 4 ? a[4] : null, repo, Tex, Crop);
 		string outDir = a.Length > 0 ? a[0] : ".";
 		string filter = a.Length > 1 ? a[1] : null; // draw only textures whose name contains this
 		Directory.CreateDirectory(outDir);
@@ -54,7 +56,7 @@ static class Program {
 		Stat("items", rows.Where(r => r.f.Item)); Stat("plants", rows.Where(r => r.f.Name.StartsWith("Plant") && !r.f.Item));
 		foreach (var g in rows.Where(r => !r.f.Item).GroupBy(r => r.f.Texture).OrderBy(g => -g.Max(r => r.tris)).Take(12))
 			Console.WriteLine($"  {g.Key}: {g.Count()} frames, max {g.Max(r => r.tris)} mean {g.Average(r => r.tris):F0}");
-		foreach (var r in rows.Where(r => r.tris > 3000)) { errors++; Console.WriteLine($"{r.f.Texture} {r.f.X},{r.f.Y}: {r.tris} triangles"); }
+		foreach (var r in rows.Where(r => r.tris > (Options(r.f).Solid != null ? MaxSolid : 3000))) { errors++; Console.WriteLine($"{r.f.Texture} {r.f.X},{r.f.Y}: {r.tris} triangles"); }
 		errors += MimicCheck(ex);
 		Console.WriteLine(errors == 0 ? "all checks passed" : errors + " ERRORS");
 		if (a.Contains("nosheets")) return errors == 0 ? 0 : 1;
@@ -90,6 +92,57 @@ static class Program {
 		}
 		return errors;
 	}
+	const int MaxSolid = 7000;
+
+	/// For quest/tools/solids.sh: pictures of the 3D bodies of these sheets ("rat", or "rat:2" for its row 2 only).
+	static int Solids(string outDir, string[] keys) {
+		var chars = SpriteManifest.Chars(repo, p => (Tex(p).W, Tex(p).H));
+		var ex = new SpriteExtruder(); int errors = 0;
+		foreach (var arg in keys) {
+			string key = arg.Split(':')[0]; int only = arg.Contains(':') ? int.Parse(arg.Split(':')[1]) : -1, at = arg.Split(':').Length > 2 ? int.Parse(arg.Split(':')[2]) : -1;
+			var mine = chars.Where(f => SpriteLooks.Key(f.Texture) == key && Options(f).Solid != null && Crop(Tex(f.Texture), f).Where((b, i) => i % 4 == 3).Any(b => b > 30)).ToList();
+			if (mine.Count == 0) { Console.WriteLine(key + ": no 3D body (is the key right, and given in the file's group method?)"); errors++; continue; }
+			foreach (var row in mine.GroupBy(f => (f.Y, f.H)).OrderBy(g => g.Key.Y)) {
+				int n = row.Key.Y / row.Key.H; if (only >= 0 && n != only) continue;
+				var fr = row.ToList(); if (at >= 0 && !fr.Any(f => f.X / f.W == at)) continue; int most = 0; double ms = 0;
+				foreach (var f in fr) {
+					var t = Tex(f.Texture); var px = Crop(t, f); var sw = Stopwatch.StartNew();
+					ex.Build(px, f.W, f.H, f.X, f.Y, t.W, t.H, Options(f)); ms = Math.Max(ms, sw.Elapsed.TotalMilliseconds);
+					most = Math.Max(most, ex.Triangles);
+					if (ex.Empty) { Console.WriteLine($"{key} row {n} frame {f.X / f.W}: EMPTY"); errors++; continue; }
+					errors += Check(ex, f, px, Options(f));
+					if (ex.Triangles > MaxSolid) { Console.WriteLine($"{key} row {n} frame {f.X / f.W}: {ex.Triangles} triangles, more than {MaxSolid}"); errors++; }
+				}
+				var first = at < 0 ? fr[0] : fr.First(f => f.X / f.W == at); var ft = Tex(first.Texture); ex.Build(Crop(ft, first), first.W, first.H, first.X, first.Y, ft.W, ft.H, Options(first));
+				float glow = SpriteLooks.Char(key, first.X, first.Y, first.W, first.H).Glow;
+				Console.WriteLine($"{key} row {n}: {fr.Count} frames, at most {most} triangles, {ms:F0} ms; size in px: {(ex.MaxX - ex.MinX) * 16:F1} wide, {(ex.MaxY - ex.MinY) * 16:F1} high, {(ex.MaxZ - ex.MinZ) * 16:F1} deep; the picture is {first.W} x {first.H}");
+				float span = 16 * Math.Max(ex.MaxY, 2 * Math.Max(Math.Max(ex.MaxX, -ex.MinX), Math.Max(ex.MaxZ, -ex.MinZ))) + 2;
+
+				// for the user: one picture from the front and one from the side, and the original sprite as large
+				foreach (var (name, yaw) in new[] { ("front", 0f), ("side", -90f) }) {
+					var p = new Sheet(900, 900); float k = 820 / span;
+					p.Draw(ex, Tex, first, Options(first), 450, (int)(450 + ex.MaxY * 8 * k), k, yaw, 6, false, glow); p.Save($"{outDir}/{key}-{n}-{name}.png");
+				}
+				int big = (int)Math.Max(1, Math.Min(820 / span, Math.Min(820f / first.W, 820f / first.H)));
+				var was = new Sheet(900, 900); was.Flat(Tex, first, 450 - first.W * big / 2, 450 - first.H * big / 2, big); was.Save($"{outDir}/{key}-{n}-original.png");
+				// for the maker: views of the first frame, then every frame under its original
+				int cw = (int)(span * 9), per = Math.Max(3, 1800 / cw), rows = (fr.Count + per - 1) / per, oh = first.H * 8 + 16, rh = (int)(span * 9) + 10;
+				var s = new Sheet(Math.Max(6, per) * cw, rh + rows * (oh + rh) + 20);
+				s.Flat(Tex, first, cw / 2 - first.W * 4, rh / 2 - first.H * 4, 8);
+				var views = new[] { (0f, 6f), (35f, 15f), (-90f, 6f), (180f, 6f), (20f, 65f) };
+				for (int i = 0; i < views.Length; i++) s.Draw(ex, Tex, first, Options(first), cw * (i + 1) + cw / 2, rh - 20, 8, views[i].Item1, views[i].Item2, false, glow);
+				for (int i = 0; i < fr.Count; i++) {
+					int x = i % per * cw, y = rh + i / per * (oh + rh);
+					s.Flat(Tex, fr[i], x + cw / 2 - first.W * 4, y + 8, 8);
+					s.Draw(ex, Tex, fr[i], Options(fr[i]), x + cw / 2, y + oh + rh - 20, 8, -35, 15, false, glow);
+				}
+				s.Save($"{outDir}/{key}-{n}-sheet.png");
+			}
+		}
+		Console.WriteLine(errors == 0 ? "OK" : errors + " ERRORS");
+		return errors == 0 ? 0 : 1;
+	}
+
 	static int Row(int h) => Math.Max(100, h * 5 + 34);
 
 	static IEnumerable<(float yaw, float pitch, bool away)> Views(CharLook l) {
@@ -119,7 +172,7 @@ static class Program {
 			foreach (var v in new[] { a, b, c }) for (int k = 0; k < 2; k++) {
 				// a texel is good if it is drawn at all and belongs to this frame
 				int tx = (int)((k == 0 ? v.U0 : v.U1) / 65535.0 * t.W), ty = (int)((1 - (k == 0 ? v.V0 : v.V1) / 65535.0) * t.H);
-				if (tx < f.X || ty < f.Y || tx >= f.X + f.W || ty >= f.Y + f.H || t.Rgba[(ty * t.W + tx) * 4 + 3] < SpriteExtruder.MinAlpha) { if (bad++ < 3) Console.WriteLine(where + ": bad texel " + tx + "," + ty); }
+				if (tx < 0 || ty < 0 || tx >= t.W || ty >= t.H || o.Solid == null && (tx < f.X || ty < f.Y || tx >= f.X + f.W || ty >= f.Y + f.H) || t.Rgba[(ty * t.W + tx) * 4 + 3] < SpriteExtruder.MinAlpha) { if (bad++ < 3) Console.WriteLine(where + ": bad texel " + tx + "," + ty); }
 			}
 		}
 		// a closed surface encloses exactly the voxels (overlap adds a little)
@@ -162,12 +215,25 @@ static class Program {
 sealed class Sheet {
 	public readonly int W, H; readonly byte[] rgb; readonly float[] depth;
 	public Sheet(int w, int h) { W = w; H = h; rgb = new byte[w * h * 3]; depth = new float[w * h]; Array.Fill(depth, float.MaxValue); for (int i = 0; i < w * h; i++) { rgb[i * 3] = 92; rgb[i * 3 + 1] = 100; rgb[i * 3 + 2] = 112; } }
+	/// The original frame, enlarged.
+	public void Flat(Func<string, Png> tex, ManifestFrame f, int x, int y, int k) {
+		var t = tex(f.Texture);
+		for (int b = 0; b < f.H * k; b++) for (int a = 0; a < f.W * k; a++) {
+			int q = ((f.Y + b / k) * t.W + f.X + a / k) * 4, X = x + a, Y = y + b; double al = t.Rgba[q + 3] / 255.0;
+			if (X >= 0 && Y >= 0 && X < W && Y < H) for (int c = 0; c < 3; c++) rgb[(Y * W + X) * 3 + c] = (byte)(t.Rgba[q + c] * al + rgb[(Y * W + X) * 3 + c] * (1 - al));
+		}
+	}
 	public void Save(string p) => Png.Save(p, W, H, rgb);
 
 	public void Draw(SpriteExtruder ex, Func<string, Png> tex, ManifestFrame f, ExtrudeOptions o, int cx, int cy, float scale, float yaw, float pitch, bool away, float glow, float lean = 0) {
 		var t = tex(f.Texture); var px = new byte[f.W * f.H * 4];
 		for (int y = 0; y < f.H; y++) Buffer.BlockCopy(t.Rgba, ((f.Y + y) * t.W + f.X) * 4, px, y * f.W * 4, f.W * 4);
 		ex.Build(px, f.W, f.H, f.X, f.Y, t.W, t.H, o);
+		Draw(ex, t, null, cx, cy, scale, yaw, pitch, away, glow, lean);
+	}
+	public byte[] Rgb => rgb;
+	/// A solid that is built already; skin: the matrices of its parts.
+	public void Draw(SpriteExtruder ex, Png t, float[] skin, int cx, int cy, float scale, float yaw, float pitch, bool away, float glow, float lean = 0) {
 		double sy = Math.Sin(yaw * Math.PI / 180), cyw = Math.Cos(yaw * Math.PI / 180), sp = Math.Sin(pitch * Math.PI / 180), cp = Math.Cos(pitch * Math.PI / 180);
 		double sl = Math.Sin(lean * Math.PI / 180), cl = Math.Cos(lean * Math.PI / 180);
 		// screen: x right, y up, z into the screen
@@ -179,12 +245,19 @@ sealed class Sheet {
 		var P = new (double x, double y, double z)[ex.VertexCount]; var L = new double[ex.VertexCount];
 		double ll = Math.Sqrt(0.4 * 0.4 + 0.75 * 0.75 + 0.55 * 0.55);
 		for (int i = 0; i < ex.VertexCount; i++) {
-			var v = ex.Vertices[i]; P[i] = R(v.X * 16 * scale, v.Y * 16 * scale, v.Z * 16 * scale);
-			var n = R(v.NX / 127.0, v.NY / 127.0, v.NZ / 127.0); double len = Math.Sqrt(n.Item1 * n.Item1 + n.Item2 * n.Item2 + n.Item3 * n.Item3);
+			var v = ex.Vertices[i]; double vx = v.X, vy = v.Y, vz = v.Z, nx = v.NX / 127.0, ny = v.NY / 127.0, nz = v.NZ / 127.0;
+			if (skin != null) {
+				int o = v.NW * 12;
+				(vx, vy, vz) = (skin[o] * vx + skin[o + 1] * vy + skin[o + 2] * vz + skin[o + 3], skin[o + 4] * vx + skin[o + 5] * vy + skin[o + 6] * vz + skin[o + 7], skin[o + 8] * vx + skin[o + 9] * vy + skin[o + 10] * vz + skin[o + 11]);
+				(nx, ny, nz) = (skin[o] * nx + skin[o + 1] * ny + skin[o + 2] * nz, skin[o + 4] * nx + skin[o + 5] * ny + skin[o + 6] * nz, skin[o + 8] * nx + skin[o + 9] * ny + skin[o + 10] * nz);
+			}
+			P[i] = R(vx * 16 * scale, vy * 16 * scale, vz * 16 * scale);
+			var n = R(nx, ny, nz); double len = 1e-9 + Math.Sqrt(n.Item1 * n.Item1 + n.Item2 * n.Item2 + n.Item3 * n.Item3);
 			double d = (-0.4 * n.Item1 + 0.75 * n.Item2 - 0.55 * n.Item3) / ll / len;
 			L[i] = 0.55 + 0.6 * Math.Max(0, d * 0.75 + 0.25); L[i] += (1 - L[i]) * glow;
 		}
-		for (int pass = 0; pass < 2; pass++) for (int i = pass == 0 ? 0 : ex.OpaqueIndexCount; i < (pass == 0 ? ex.OpaqueIndexCount : ex.IndexCount); i += 3) {
+		// see-through parts as in Ghost.shader: first only their depth, so that one sees the surface and not what is inside
+		for (int pass = 0; pass < 3; pass++) for (int i = pass == 0 ? 0 : ex.OpaqueIndexCount; i < (pass == 0 ? ex.OpaqueIndexCount : ex.IndexCount); i += 3) {
 			int ia = ex.Indices[i], ib = ex.Indices[i + 1], ic = ex.Indices[i + 2]; var a = P[ia]; var b = P[ib]; var c = P[ic];
 			double area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); if (area >= 0) continue; // clockwise is front
 			int x0 = Math.Max(0, (int)(cx + Math.Min(a.x, Math.Min(b.x, c.x)))), x1 = Math.Min(W - 1, (int)(cx + Math.Max(a.x, Math.Max(b.x, c.x))) + 1);
@@ -193,7 +266,8 @@ sealed class Sheet {
 				double qx = x + 0.5 - cx, qy = cy - y - 0.5;
 				double w0 = ((b.x - qx) * (c.y - qy) - (b.y - qy) * (c.x - qx)) / area, w1 = ((c.x - qx) * (a.y - qy) - (c.y - qy) * (a.x - qx)) / area, w2 = 1 - w0 - w1;
 				if (w0 < 0 || w1 < 0 || w2 < 0) continue;
-				float z = (float)(a.z * w0 + b.z * w1 + c.z * w2); int at = y * W + x; if (z >= depth[at]) continue;
+				float z = (float)(a.z * w0 + b.z * w1 + c.z * w2); int at = y * W + x; if (pass == 2 ? z > depth[at] + 1e-3f : z >= depth[at]) continue;
+				if (pass == 1) { depth[at] = z; continue; }
 				var va = ex.Vertices[ia]; var vb = ex.Vertices[ib]; var vc = ex.Vertices[ic];
 				double u = away ? va.U1 * w0 + vb.U1 * w1 + vc.U1 * w2 : va.U0 * w0 + vb.U0 * w1 + vc.U0 * w2, v = away ? va.V1 * w0 + vb.V1 * w1 + vc.V1 * w2 : va.V0 * w0 + vb.V0 * w1 + vc.V0 * w2;
 				int tx = Math.Min(t.W - 1, (int)(u / 65535 * t.W)), ty = Math.Min(t.H - 1, (int)((1 - v / 65535) * t.H)), q = (ty * t.W + tx) * 4;

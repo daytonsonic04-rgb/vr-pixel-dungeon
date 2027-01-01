@@ -12,8 +12,12 @@ package com.shatteredpixel.shatteredpixeldungeon.quest;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.InputProcessor;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndSettings;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndGame;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.QuestWands;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.QuestScenes;
@@ -47,6 +51,9 @@ class Inputs {
 			{ SPDAction.SW, SPDAction.S, SPDAction.SE }
 	};
 
+	/** instead of a mouse button: the trigger, with what is in the hand pointed there */
+	private static final int POINTED = 3;
+
 	private final Texts texts;
 
 	private final HashMap<String, GameAction> actions = new HashMap<>();
@@ -55,6 +62,7 @@ class Inputs {
 
 	private GameAction step;
 	private float stepLeft;
+	private int stepX, stepY;
 
 	Inputs( Texts texts ) {
 		this.texts = texts;
@@ -75,6 +83,7 @@ class Inputs {
 		}
 		pointers.clear();
 		step = null;
+		QuestWands.forget();
 	}
 
 	/** what was put into the queue before has to happen before */
@@ -122,11 +131,43 @@ class Inputs {
 		if (a == null) return;
 		if (!inDungeon() || Dungeon.hero.ready || GameScene.interfaceBlockingHero()) {
 			step = null;
-			tap( a );
+			take( a, dx, dy );
 		} else {
 			step = a;
+			stepX = dx;
+			stepY = dy;
 			stepLeft = STEP_PATIENCE;
 		}
+	}
+
+	/** The menu and the settings take every key for themselves, but the hero may walk while they are open. */
+	private void take( GameAction a, int dx, int dy ) {
+		flush();
+		if (!inDungeon() || !onlyMenu()) {
+			tap( a );
+			return;
+		}
+		Hero hero = Dungeon.hero;
+		if (!hero.ready || QuestScenes.selector().listener != QuestScenes.defaultListener()) return;
+		hero.resting = false;
+		int w = Dungeon.level.width(), x = hero.pos % w + Integer.signum( dx ), y = hero.pos / w + Integer.signum( dy );
+		if (x < 0 || y < 0 || x >= w || y >= Dungeon.level.height()) return;
+		if (hero.handle( x + y * w )) hero.next();
+	}
+
+	/** windows are open, and none but the menu or the settings */
+	private static boolean onlyMenu() {
+		boolean any = false;
+		Group scene = Game.scene();
+		synchronized (scene) {
+			for (int i = 0; i < scene.length; i++) {
+				Gizmo g = QuestNoosa.member( scene, i );
+				if (!(g instanceof Window) || !g.exists || !g.visible) continue;
+				if (!(g instanceof WndGame) && !(g instanceof WndSettings)) return false;
+				any = true;
+			}
+		}
+		return any;
 	}
 
 	/** once a frame */
@@ -135,7 +176,7 @@ class Inputs {
 		if (!inDungeon() || (stepLeft -= elapsed) < 0) {
 			step = null;
 		} else if (Dungeon.hero.ready) {
-			tap( step );
+			take( step, stepX, stepY );
 			step = null;
 		}
 	}
@@ -216,7 +257,9 @@ class Inputs {
 		if (!inDungeon()) return;
 		//a click ends a rest as well
 		CellSelector selector = QuestScenes.selector();
-		if (button == PointerEvent.LEFT) {
+		if (button == POINTED && QuestWands.pull( cell, selector.listener, selector.listener == QuestScenes.defaultListener() )) return;
+		QuestWands.forget();
+		if (button == PointerEvent.LEFT || button == POINTED) {
 			GameScene.handleCell( cell );
 		} else {
 			//what opens at the pointer would do so where that was last, perhaps outside

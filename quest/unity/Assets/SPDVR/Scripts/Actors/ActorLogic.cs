@@ -31,6 +31,10 @@ public static class Facing {
 			if (facesLeft) target += 180;
 			quick = true;
 			s.Away = false;
+		} else if (stance == Stance.Watch) {
+			if (dirX * dirX + dirZ * dirZ > 0.01f) target = YawOf(-dirZ, dirX); // its front, not its right edge
+			s.Turning = true;
+			s.Away = false;
 		} else {
 			if (eyeX * eyeX + eyeZ * eyeZ < 0.01f) { s.Placed = true; return; }
 			float rx = -eyeZ, rz = eyeX; // the viewer's right

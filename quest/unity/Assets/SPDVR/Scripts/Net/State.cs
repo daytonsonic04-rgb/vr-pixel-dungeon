@@ -125,11 +125,31 @@ public sealed class VisualState {
 }
 
 public struct HeapState { public int Cell; public byte Type; public int VisualId; public int Count; public string Title; }
+/// A creature the player sees now, or a disguised mimic that he has seen, told as the chest it imitates. Frame: its picture at rest.
+public struct SightState {
+	public int Id, Cell;
+	/// The hero stands in its view now; it has noticed him; it passes for a chest (the others are false then).
+	public bool Sees, Noticed, Chest;
+	/// The hero only knows of it, by mind vision or through others' eyes; its cell counts as in view all the same.
+	public bool Sensed;
+	/// No enemy: an ally, or someone to talk to.
+	public bool Friend;
+	public TexFrame Frame;
+	public string Name;
+}
+/// A stair or ladder that the player has found.
+public struct WayState {
+	public int Cell;
+	/// 0 the way in, 1 the way down, 2 to a side floor.
+	public byte Kind;
+	public TexFrame Frame;
+	public string Name;
+}
 public struct TrapState { public int Cell; public byte Color, Shape; public bool Active; public string Name; }
 public struct PlantState { public int Cell; public int Image; public string ClassName; }
 
 public struct ItemIcon { public bool Has; public TexFrame Frame; public string Name; }
-public struct QuickSlotState { public bool Has; public TexFrame Frame; public int Quantity; public bool Usable; public string Name; }
+public struct QuickSlotState { public bool Has; public TexFrame Frame; public int Quantity; public bool Usable; public string Status, Level, Name; public uint StatusColor, LevelColor; public TexFrame Icon; }
 public struct BuffState { public int Icon; public uint Tint; public float Fade; public string Name; }
 
 public sealed class PlayerState {
@@ -181,6 +201,9 @@ public struct MusicCue { public MusicOp Op; public string Asset; public bool Loo
 /// Everything the game told us, updated once per rendered frame in whole ticks, on the main thread.
 /// Subscribers run after a tick is fully applied, in the order the signals are listed here.
 public sealed class GameState {
+	/// The enemy the wand in the hand waits to shoot at, with the next pull of the trigger, or -1.
+	public int WandAsks { get; internal set; } = -1;
+
 	// ---- connection
 	public bool Connected { get; internal set; }
 	public string GameVersion { get; internal set; } = "";
@@ -200,12 +223,26 @@ public sealed class GameState {
 	public readonly List<VisualState> Visuals = new List<VisualState>(512);
 	public readonly Dictionary<int, VisualState> VisualById = new Dictionary<int, VisualState>(512);
 	public readonly List<HeapState> Heaps = new List<HeapState>();
+	public readonly List<SightState> Sights = new List<SightState>();
+	public readonly List<WayState> Ways = new List<WayState>();
 	public readonly List<TrapState> Traps = new List<TrapState>();
 	public readonly List<PlantState> Plants = new List<PlantState>();
 
 	// ---- player and UI
 	public readonly PlayerState Player = new PlayerState();
 	public CharState Hero { get; internal set; }
+
+	/// Whether somebody translucent, mostly one who just died, is at most that many cells from the hero.
+	public bool FadingNear(int cells = 2) {
+		if (Hero == null || Level == null) return false;
+		int w = Level.Width;
+		for (int i = 0; i < Chars.Count; i++) {
+			var c = Chars[i];
+			if (c == Hero || (c.Mul & 255) > 250) continue;
+			if (Mathf.Abs(c.Cell % w - Hero.Cell % w) <= cells && Mathf.Abs(c.Cell / w - Hero.Cell / w) <= cells) return true;
+		}
+		return false;
+	}
 	/// Windows are ordered back to front; the last one is topmost.
 	public readonly List<UiRegion> Regions = new List<UiRegion>(32);
 	public TargetingState Targeting = new TargetingState { Prompt = "" };

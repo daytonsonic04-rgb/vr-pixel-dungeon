@@ -14,19 +14,20 @@ cam first 0 10
 wait 0.3
 aim right cell +0 -1
 wait 0.3
-press left grip
+click right stick
 wait 0.4
 cam first -10 20 80
 shot wheel
-aim left wheel 0
+stick right 0 1
 wait 0.3
 shot wheel0
-release left grip
+stick right 0 0
 until targeting
+# the bag is fixed in the view: look so that it is not before the Rat
+cam first 0 10
 aim right char Rat
 wait 0.5
 expect aims beam
-cam first 0 10
 shot aiming
 state aiming
 press right trigger

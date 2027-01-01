@@ -21,8 +21,12 @@ public sealed class VrSettings {
 	public float PanelDistance = 1.3f;
 	public float PanelSize = 1f;
 	public float Volume = 1f;
-	/// Arrows for enemies and struck cells out of view, and the needle on the floor that shows the way.
+	/// Arrows for struck cells out of view, and the needle on the floor that shows the way.
 	public bool Warnings = true, Compass = true;
+	/// The ring of icons for enemies, items and stairs, and the circles at the sides of the view. Without it the warnings also have arrows for enemies out of view.
+	public bool Directions = true;
+	/// The map in the corner of the view.
+	public bool MiniMap = true;
 	/// The player has closed the card with the controls: it no longer opens by itself in the lobby.
 	public bool ControlsRead;
 
@@ -61,7 +65,7 @@ public sealed class VrSettings {
 	/// Changes with every value; unlike ToJson it costs no memory.
 	public int Stamp() {
 		var c = Controls;
-		int h = Add(Add(Add(Add(Add((ControlsRead ? 18 : 17) + (Warnings ? 0 : 2) + (Compass ? 0 : 4), (int)View), Height), PanelDistance), PanelSize), Volume);
+		int h = Add(Add(Add(Add(Add((ControlsRead ? 18 : 17) + (Warnings ? 0 : 2) + (Compass ? 0 : 4) + (Directions ? 0 : 8) + (MiniMap ? 0 : 16), (int)View), Height), PanelDistance), PanelSize), Volume);
 		h = Add(Add(Add(h, c.LeftHanded ? 1 : 0), c.Seated ? 1 : 0), c.SwingToAttack ? 1 : 0);
 		h = Add(Add(Add(Add(h, (int)c.Turn), (int)c.Move), c.SnapDegrees), c.SmoothTurnSpeed);
 		return Add(Add(Add(Add(h, c.Vignette), c.SwingSpeed), c.Haptics), c.StepRepeat);
@@ -103,6 +107,8 @@ public sealed class SettingsPanel : WidgetPanel {
 		R("Weapon hand", s => s.Controls.LeftHanded ? "Left" : "Right", (s, d) => s.Controls.LeftHanded = !s.Controls.LeftHanded),
 		R("Swing to attack", s => !s.Controls.SwingToAttack ? "Off" : s.Controls.SwingSpeed < 1.5f ? "Light" : s.Controls.SwingSpeed < 2 ? "Normal" : "Hard", Swing),
 		R("Danger arrows", s => s.Warnings ? "On" : "Off", (s, d) => s.Warnings = !s.Warnings),
+		R("Direction icons", s => s.Directions ? "On" : "Off", (s, d) => s.Directions = !s.Directions),
+		R("Mini map", s => s.MiniMap ? "On" : "Off", (s, d) => s.MiniMap = !s.MiniMap),
 		R("Compass", s => s.Compass ? "On" : "Off", (s, d) => s.Compass = !s.Compass),
 		R("Posture", s => s.Controls.Seated ? "Seated" : "Standing", (s, d) => s.Controls.Seated = !s.Controls.Seated),
 		R("Height", s => (s.Height >= 0 ? "+" : "-") + Mathf.RoundToInt(Mathf.Abs(s.Height) * 100) + " cm", (s, d) => s.Height = Round(s.Height + d * 0.05f)),
@@ -135,7 +141,7 @@ public sealed class SettingsPanel : WidgetPanel {
 		if (at > 0) c.SwingSpeed = at == 1 ? 1.3f : at == 2 ? 1.6f : 2.3f;
 	}
 
-	const float W = 560, RowH = 40, Head = 56;
+	const float W = 560, RowH = 38, Head = 56;
 	readonly int[] values = new int[rows.Length];
 	readonly Func<VrSettings> settings;
 	public static int RowCount => rows.Length;
@@ -172,7 +178,7 @@ public sealed class SettingsPanel : WidgetPanel {
 		var fresh = new VrSettings();
 		JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(fresh.Controls), s.Controls);
 		s.View = fresh.View; s.Height = fresh.Height; s.PanelDistance = fresh.PanelDistance; s.PanelSize = fresh.PanelSize; s.Volume = fresh.Volume;
-		s.Warnings = fresh.Warnings; s.Compass = fresh.Compass;
+		s.Warnings = fresh.Warnings; s.Compass = fresh.Compass; s.Directions = fresh.Directions; s.MiniMap = fresh.MiniMap;
 		stale = true;
 		s.Changed.Fire();
 	}

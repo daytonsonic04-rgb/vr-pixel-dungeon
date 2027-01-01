@@ -11,6 +11,6 @@ u=/Applications/Unity/Hub/Editor/6000.3.31f1/Unity.app/Contents/Resources/Script
 out="$1"; mkdir -p "$out"; out="$(cd "$out" && pwd)"
 refs=(); for d in "$u"/NetCoreRuntime/shared/Microsoft.NETCore.App/*/*.dll; do case "$(basename "$d")" in System.*|netstandard.dll|mscorlib.dll|Microsoft.Win32*) refs+=("-r:$d");; esac; done
 "$u/NetCoreRuntime/dotnet" exec "$u/DotNetSdkRoslyn/csc.dll" -nologo -nostdlib -optimize -langversion:latest -nowarn:CS1701,CS1702 "${refs[@]}" -out:"$out/actors.dll" \
-  "$here"/*.cs.txt "$here/../SpriteManifest.cs" "$here"/../../../../Scripts/Actors/{SpriteExtruder,SpriteLooks}.cs
+  "$here"/*.cs.txt "$here/../SpriteManifest.cs" "$here"/../../../../Scripts/Actors/{SpriteExtruder,SpriteLooks}.cs "$here"/../../../../Scripts/Actors/Solids/*.cs
 cp "$u/DotNetSdkRoslyn/csc.runtimeconfig.json" "$out/actors.runtimeconfig.json"
 cd "$here"; DOTNET_gcServer=0 "$u/NetCoreRuntime/dotnet" exec "$out/actors.dll" "$out" "${@:2}"

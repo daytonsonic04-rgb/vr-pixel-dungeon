@@ -122,6 +122,7 @@ public class FloorLoadingTests {
 			Run(0.2f); s.P.F.Right.Trigger = 1; Run(0.12f); s.P.F.Right.Trigger = 0; Run(0.5f);
 			s.P.F.Right.Secondary = true; Run(0.1f); s.P.F.Right.Secondary = false; Run(0.3f);
 			s.P.F.Right.Primary = true; Run(0.1f); s.P.F.Right.Primary = false; Run(0.3f);
+			s.P.F.Left.Grip = 1; Run(0.1f); s.P.F.Left.Grip = 0; Run(0.3f); s.Game.Resting = false; Run(0.2f); // that one rests
 			s.P.F.Left.Stick = new Vector2(0, 1); Run(0.4f); s.P.F.Left.Stick = Vector2.zero; Run(0.2f);
 			if (!dark) Assert.IsNotEmpty(s.Game.Calls); // the buttons work
 			Vector3 from = new Vector3(0.5f, 1.4f, 0.3f), to = new Vector3(-0.35f, 1.2f, 0.45f);

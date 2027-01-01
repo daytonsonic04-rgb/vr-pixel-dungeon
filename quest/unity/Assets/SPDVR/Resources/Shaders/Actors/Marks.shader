@@ -2,11 +2,13 @@
 // Free software under the GNU General Public License, version 3 or later; see LICENSE.txt. No warranty.
 // Flat coloured quads in one mesh: health bars and price tags.
 Shader "SPDVR/Actors/Marks" {
+	Properties { [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest ("Depth test", Float) = 4 }
 	SubShader {
 		Tags { "RenderType" = "Opaque" "Queue" = "Geometry+10" "RenderPipeline" = "UniversalPipeline" }
 		Pass {
 			Tags { "LightMode" = "UniversalForward" }
 			Cull Off
+			ZTest [_ZTest]
 			HLSLPROGRAM
 			#pragma vertex vert
 			#pragma fragment frag

@@ -54,8 +54,8 @@ public sealed class InteractionSystem : GameSystem, IInputSource {
 		if (terrain != null) world.Floor = terrain.StandHeight;
 		if (space is World.WorldSpace own) own.Driven = true;
 		if (vrUi != null) {
-			vrUi.HandlesWheel = false;
 			vrUi.SelfPressed = controls.AskSelf;
+			vrUi.CellPressed = controls.AskCell;
 			vrUi.RecentrePressed = RecentreView;
 			// normally the UI has taken over our object by now; if not, copy its values
 			if (vrUi.Settings != null && vrUi.Settings.Controls != settings) vrUi.Settings.Adopt(settings);
@@ -84,6 +84,7 @@ public sealed class InteractionSystem : GameSystem, IInputSource {
 		f.HeadRotation = Quaternion.Inverse(root.rotation) * head.rotation;
 		Read(ref f.Left, rig.Left, root);
 		Read(ref f.Right, rig.Right, root);
+		if (rig is PlayerRig own) { f.Left.Stick = own.Tilt(Hand.Left); f.Right.Stick = own.Tilt(Hand.Right); }
 		f.Menu = rig.Left.Menu.Held;
 		if (rig.IsXR) return;
 
@@ -121,7 +122,7 @@ public sealed class InteractionSystem : GameSystem, IInputSource {
 		h.AimDirection = root.InverseTransformDirection(s.AimRotation * Vector3.forward);
 		h.Stick = s.Stick;
 		h.Trigger = s.Trigger.Held ? 1 : 0; // the rig has debounced them already
-		h.Grip = s.Grip.Held ? 1 : 0;
+		h.Grip = s.GripValue > 0 ? s.GripValue : s.Grip.Held ? 1 : 0; // examining asks for a firmer squeeze than the rig's own
 		h.Primary = s.Primary.Held; h.Secondary = s.Secondary.Held; h.StickClick = s.StickClick.Held;
 	}
 
@@ -139,8 +140,10 @@ public sealed class InteractionSystem : GameSystem, IInputSource {
 		for (int i = 0; i < s.Regions.Count; i++) if (s.Regions[i].Kind == RegionKind.Window) { w.GameWindow = true; break; }
 		w.Dark = w.InGame && vrUi != null && vrUi.Dark;
 		w.WindowOpen = w.GameWindow || w.Dark || vrUi != null && w.InGame && vrUi.Modal;
+		w.MayWalk = w.WindowOpen && !w.Dark && vrUi != null && vrUi.MayWalk;
 		w.Tick = s.Tick;
 		w.Chars.Clear(); w.Heaps.Clear();
+		w.WandAsks = s.WandAsks >= 0;
 		w.Targeting = s.Targeting.Active; w.Prompt = s.Targeting.Prompt ?? ""; w.MaxRange = s.Targeting.MaxRange;
 		w.Aim = hints != null ? hints.Aim : AimKind.Unknown;
 		w.ChoosingItem = hints != null && hints.ChoosingItem;
@@ -148,6 +151,7 @@ public sealed class InteractionSystem : GameSystem, IInputSource {
 		w.AttackableKnown = hints != null && hints.Attackable(w.Attackable);
 		if (!w.InGame) return;
 
+		w.ClickedCell = Ctx.Client.ClickedCell; w.Clicks = Ctx.Client.Clicks;
 		w.Ready = p.Ready; w.Resting = p.Resting; w.Alive = p.Hp > 0;
 		w.LevelSerial = level.Serial; w.Width = level.Width; w.Height = level.Height;
 		w.Terrain = level.Terrain; w.Flags = level.Flags;
@@ -231,6 +235,7 @@ public sealed class InteractionSystem : GameSystem, IInputSource {
 	void Draw() {
 		var v = controls.View;
 		var pose = controls.Rig.Pose;
+		visuals.Through = world.InGame && controls.Rig.Mode == ViewMode.FirstPerson && State.FadingNear();
 		visuals.DrawMarks(v, world, controls.Rig.Mode == ViewMode.FirstPerson);
 		Hand weapon = settings.LeftHanded ? Hand.Left : Hand.Right, other = settings.LeftHanded ? Hand.Right : Hand.Left;
 		HandState hand = weapon == Hand.Left ? rig.Left : rig.Right, off = weapon == Hand.Left ? rig.Right : rig.Left;
@@ -263,6 +268,7 @@ public sealed class InteractionSystem : GameSystem, IInputSource {
 		public bool Blocks(Hand hand) => ui.Blocks(hand);
 		public bool OnPanel(Hand hand) => ui.BeamLength(hand) >= 0;
 		public bool UsesStick(Hand hand) => ui.UsesStick(hand);
+		public void TurnInMenu(float degrees) => ui.TurnInMenu(degrees);
 		public bool Back() => ui.Back();
 		public bool ClickOutside() => ui.ClickOutside();
 		public void OpenControls() => ui.OpenControls();
@@ -301,6 +307,7 @@ public sealed class InteractionSystem : GameSystem, IInputSource {
 		public float Length(Hand hand) => hand == Weapon ? length : -1;
 		public bool Blocks(Hand hand) => hand == Weapon && (over || pressed);
 		public bool UsesStick(Hand hand) => hand == Weapon && over;
+		public void TurnInMenu(float degrees) { }
 		public bool OnPanel(Hand hand) => Blocks(hand);
 		public bool Back() => false;
 		public bool ClickOutside() => false;

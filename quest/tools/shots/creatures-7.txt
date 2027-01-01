@@ -1,0 +1,697 @@
+# Characters 79 to 91, each placed in the real game and photographed. Written by quest/tools/creatures.py; change that, not this.
+# FAILS IF: a character does not appear with the right row of its sheet and a 3D body of its own, does not do what it is told (attack,
+# spell, run), the host refuses a command, or an error is logged.
+# LOOK, wrong is: pink, black, holes, parts missing or apart, sunk or floating (but flyers); its front not towards the player; the
+# three idle pictures the same though its pixel sprite moves, or more movement than the sprite has; an attack that does not reach out
+# or jumps between pictures; feet that slide on the run; a body that is gone at once when it dies; colours unlike the original.
+# For wards, lotus, crystal spire and sentry the idle pictures must be the SAME: they stand still.
+hands on
+hand right 0.25 1.15 0.35
+hand left -0.25 1.15 0.35
+limit 600
+bare on
+until ui 60
+debug newgame WARRIOR AAA-AAA-AAA
+wait 1
+until ingame 60
+until settled 60
+debug goto 4
+until depth 4 90
+until ingame 60
+until settled 60
+until shown 30
+debug stage
+wait 0.5
+until settled 60
+# ---- 79 Yog fist burning
+say 079-yog-fist-burning
+debug place YogFist$BurningFist @8,5
+until body yog_fists:0 10
+cam first 0 12 60
+wait 0.4
+film start 079-yog-fist-burning/1-run 20
+debug act run @8,8
+until anim BurningFist Run 3
+wait 0.45
+film stop
+until settled 20
+expect body yog_fists:0
+wait 0.6
+shot 079-yog-fist-burning/2-idle-1.jpg
+wait 1
+shot 079-yog-fist-burning/2-idle-2.jpg
+wait 1
+shot 079-yog-fist-burning/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 079-yog-fist-burning/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 12 60
+film start 079-yog-fist-burning/4-zap 9
+wait 0.12
+debug act zap
+until anim BurningFist Zap 3
+wait 1
+film stop
+debug place YogFist$BurningFist @8,9
+until body yog_fists:0 10
+cam first 0 14 70
+wait 0.6
+film start 079-yog-fist-burning/5-attack 9
+wait 0.12
+debug act attack
+until anim BurningFist Attack 3
+wait 0.95
+film stop
+debug place YogFist$BurningFist @8,8
+until body yog_fists:0 10
+cam first 0 12 60
+wait 0.6
+debug act die
+wait 0.18
+shot 079-yog-fist-burning/6-die-1.jpg
+wait 0.5
+shot 079-yog-fist-burning/6-die-2.jpg
+# ---- 80 Yog fist soiled
+say 080-yog-fist-soiled
+debug place YogFist$SoiledFist @8,5
+until body yog_fists:1 10
+cam first 0 12 60
+wait 0.4
+film start 080-yog-fist-soiled/1-run 20
+debug act run @8,8
+until anim SoiledFist Run 3
+wait 0.45
+film stop
+until settled 20
+expect body yog_fists:1
+wait 0.6
+shot 080-yog-fist-soiled/2-idle-1.jpg
+wait 1
+shot 080-yog-fist-soiled/2-idle-2.jpg
+wait 1
+shot 080-yog-fist-soiled/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 080-yog-fist-soiled/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 12 60
+film start 080-yog-fist-soiled/4-zap 9
+wait 0.12
+debug act zap
+until anim SoiledFist Zap 3
+wait 1
+film stop
+debug place YogFist$SoiledFist @8,9
+until body yog_fists:1 10
+cam first 0 14 70
+wait 0.6
+film start 080-yog-fist-soiled/5-attack 9
+wait 0.12
+debug act attack
+until anim SoiledFist Attack 3
+wait 0.95
+film stop
+debug place YogFist$SoiledFist @8,8
+until body yog_fists:1 10
+cam first 0 12 60
+wait 0.6
+debug act die
+wait 0.18
+shot 080-yog-fist-soiled/6-die-1.jpg
+wait 0.5
+shot 080-yog-fist-soiled/6-die-2.jpg
+# ---- 81 Yog fist rotting
+say 081-yog-fist-rotting
+debug place YogFist$RottingFist @8,5
+until body yog_fists:2 10
+cam first 0 12 60
+wait 0.4
+film start 081-yog-fist-rotting/1-run 20
+debug act run @8,8
+until anim RottingFist Run 3
+wait 0.45
+film stop
+until settled 20
+expect body yog_fists:2
+wait 0.6
+shot 081-yog-fist-rotting/2-idle-1.jpg
+wait 1
+shot 081-yog-fist-rotting/2-idle-2.jpg
+wait 1
+shot 081-yog-fist-rotting/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 081-yog-fist-rotting/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 12 60
+film start 081-yog-fist-rotting/4-zap 9
+wait 0.12
+debug act zap
+until anim RottingFist Zap 3
+wait 1
+film stop
+debug place YogFist$RottingFist @8,9
+until body yog_fists:2 10
+cam first 0 14 70
+wait 0.6
+film start 081-yog-fist-rotting/5-attack 9
+wait 0.12
+debug act attack
+until anim RottingFist Attack 3
+wait 0.95
+film stop
+debug place YogFist$RottingFist @8,8
+until body yog_fists:2 10
+cam first 0 12 60
+wait 0.6
+debug act die
+wait 0.18
+shot 081-yog-fist-rotting/6-die-1.jpg
+wait 0.5
+shot 081-yog-fist-rotting/6-die-2.jpg
+# ---- 82 Yog fist rusted
+say 082-yog-fist-rusted
+debug place YogFist$RustedFist @8,5
+until body yog_fists:3 10
+cam first 0 12 60
+wait 0.4
+film start 082-yog-fist-rusted/1-run 20
+debug act run @8,8
+until anim RustedFist Run 3
+wait 0.45
+film stop
+until settled 20
+expect body yog_fists:3
+wait 0.6
+shot 082-yog-fist-rusted/2-idle-1.jpg
+wait 1
+shot 082-yog-fist-rusted/2-idle-2.jpg
+wait 1
+shot 082-yog-fist-rusted/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 082-yog-fist-rusted/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 12 60
+film start 082-yog-fist-rusted/4-zap 9
+wait 0.12
+debug act zap
+until anim RustedFist Zap 3
+wait 1
+film stop
+debug place YogFist$RustedFist @8,9
+until body yog_fists:3 10
+cam first 0 14 70
+wait 0.6
+film start 082-yog-fist-rusted/5-attack 9
+wait 0.12
+debug act attack
+until anim RustedFist Attack 3
+wait 0.95
+film stop
+debug place YogFist$RustedFist @8,8
+until body yog_fists:3 10
+cam first 0 12 60
+wait 0.6
+debug act die
+wait 0.18
+shot 082-yog-fist-rusted/6-die-1.jpg
+wait 0.5
+shot 082-yog-fist-rusted/6-die-2.jpg
+# ---- 83 Yog fist bright
+say 083-yog-fist-bright
+debug place YogFist$BrightFist @8,5
+until body yog_fists:4 10
+cam first 0 12 60
+wait 0.4
+film start 083-yog-fist-bright/1-run 20
+debug act run @8,8
+until anim BrightFist Run 3
+wait 0.45
+film stop
+until settled 20
+expect body yog_fists:4
+wait 0.6
+shot 083-yog-fist-bright/2-idle-1.jpg
+wait 1
+shot 083-yog-fist-bright/2-idle-2.jpg
+wait 1
+shot 083-yog-fist-bright/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 083-yog-fist-bright/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 12 60
+film start 083-yog-fist-bright/4-zap 9
+wait 0.12
+debug act zap
+until anim BrightFist Zap 3
+wait 1
+film stop
+debug place YogFist$BrightFist @8,9
+until body yog_fists:4 10
+cam first 0 14 70
+wait 0.6
+film start 083-yog-fist-bright/5-attack 9
+wait 0.12
+debug act attack
+until anim BrightFist Attack 3
+wait 0.95
+film stop
+debug place YogFist$BrightFist @8,8
+until body yog_fists:4 10
+cam first 0 12 60
+wait 0.6
+debug act die
+wait 0.18
+shot 083-yog-fist-bright/6-die-1.jpg
+wait 0.5
+shot 083-yog-fist-bright/6-die-2.jpg
+# ---- 84 Yog fist dark
+say 084-yog-fist-dark
+debug place YogFist$DarkFist @8,5
+until body yog_fists:5 10
+cam first 0 12 60
+wait 0.4
+film start 084-yog-fist-dark/1-run 20
+debug act run @8,8
+until anim DarkFist Run 3
+wait 0.45
+film stop
+until settled 20
+expect body yog_fists:5
+wait 0.6
+shot 084-yog-fist-dark/2-idle-1.jpg
+wait 1
+shot 084-yog-fist-dark/2-idle-2.jpg
+wait 1
+shot 084-yog-fist-dark/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 084-yog-fist-dark/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 12 60
+film start 084-yog-fist-dark/4-zap 9
+wait 0.12
+debug act zap
+until anim DarkFist Zap 3
+wait 1
+film stop
+debug place YogFist$DarkFist @8,9
+until body yog_fists:5 10
+cam first 0 14 70
+wait 0.6
+film start 084-yog-fist-dark/5-attack 9
+wait 0.12
+debug act attack
+until anim DarkFist Attack 3
+wait 0.95
+film stop
+debug place YogFist$DarkFist @8,8
+until body yog_fists:5 10
+cam first 0 12 60
+wait 0.6
+debug act die
+wait 0.18
+shot 084-yog-fist-dark/6-die-1.jpg
+wait 0.5
+shot 084-yog-fist-dark/6-die-2.jpg
+# ---- 85 Piranha
+say 085-piranha
+debug place Piranha @8,6 water
+until body piranha:0 10
+cam first 0 18 60
+wait 0.4
+film start 085-piranha/1-run 20
+debug act run @8,9
+until anim Piranha Run 3
+wait 0.45
+film stop
+until settled 20
+expect body piranha:0
+wait 0.6
+shot 085-piranha/2-idle-1.jpg
+wait 1.33333
+shot 085-piranha/2-idle-2.jpg
+wait 1.33333
+shot 085-piranha/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 085-piranha/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Piranha @8,10 water
+until body piranha:0 10
+cam first 0 24 80
+wait 0.6
+film start 085-piranha/5-attack 9
+wait 0.12
+debug act attack
+until anim Piranha Attack 3
+wait 0.95
+film stop
+debug place Piranha @8,9 water
+until body piranha:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 085-piranha/6-die-1.jpg
+wait 0.5
+shot 085-piranha/6-die-2.jpg
+# ---- 86 Phantom piranha
+say 086-phantom-piranha
+debug place PhantomPiranha @8,6 water
+until body piranha:1 10
+cam first 0 18 60
+wait 0.4
+film start 086-phantom-piranha/1-run 20
+debug act run @8,9
+until anim PhantomPiranha Run 3
+wait 0.45
+film stop
+until settled 20
+expect body piranha:1
+wait 0.6
+shot 086-phantom-piranha/2-idle-1.jpg
+wait 1.33333
+shot 086-phantom-piranha/2-idle-2.jpg
+wait 1.33333
+shot 086-phantom-piranha/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 086-phantom-piranha/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place PhantomPiranha @8,10 water
+until body piranha:1 10
+cam first 0 24 80
+wait 0.6
+film start 086-phantom-piranha/5-attack 9
+wait 0.12
+debug act attack
+until anim PhantomPiranha Attack 3
+wait 0.95
+film stop
+debug place PhantomPiranha @8,9 water
+until body piranha:1 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 086-phantom-piranha/6-die-1.jpg
+wait 0.5
+shot 086-phantom-piranha/6-die-2.jpg
+# ---- 87 Mimic
+say 087-mimic
+debug place Mimic @7,9 hidden
+debug chest CHEST @9,9
+wait 0.6
+expect char Chest
+cam cell 8 11 0.83 0 22 60
+film start 087-mimic/0-hidden-left-chest-right 1.2
+wait 7
+film stop
+debug place Mimic @8,6
+until body mimic:0:3-15 10
+cam first 0 18 60
+wait 0.4
+film start 087-mimic/1-run 20
+debug act run @8,9
+until anim Mimic Run 3
+wait 0.45
+film stop
+until settled 20
+expect body mimic:0:3-15
+wait 0.6
+shot 087-mimic/2-idle-1.jpg
+wait 1.33333
+shot 087-mimic/2-idle-2.jpg
+wait 1.33333
+shot 087-mimic/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 087-mimic/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Mimic @8,10
+until body mimic:0:3-15 10
+cam first 0 24 80
+wait 0.6
+film start 087-mimic/5-attack 9
+wait 0.12
+debug act attack
+until anim Mimic Attack 3
+wait 0.95
+film stop
+debug place Mimic @8,9
+until body mimic:0:3-15 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 087-mimic/6-die-1.jpg
+wait 0.5
+shot 087-mimic/6-die-2.jpg
+# ---- 88 Golden mimic
+say 088-golden-mimic
+debug place GoldenMimic @7,9 hidden
+debug chest LOCKED_CHEST @9,9
+wait 0.6
+expect char Chest
+cam cell 8 11 0.83 0 22 60
+film start 088-golden-mimic/0-hidden-left-chest-right 1.2
+wait 7
+film stop
+debug place GoldenMimic @8,6
+until body mimic:1:3-15 10
+cam first 0 18 60
+wait 0.4
+film start 088-golden-mimic/1-run 20
+debug act run @8,9
+until anim GoldenMimic Run 3
+wait 0.45
+film stop
+until settled 20
+expect body mimic:1:3-15
+wait 0.6
+shot 088-golden-mimic/2-idle-1.jpg
+wait 1.33333
+shot 088-golden-mimic/2-idle-2.jpg
+wait 1.33333
+shot 088-golden-mimic/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 088-golden-mimic/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place GoldenMimic @8,10
+until body mimic:1:3-15 10
+cam first 0 24 80
+wait 0.6
+film start 088-golden-mimic/5-attack 9
+wait 0.12
+debug act attack
+until anim GoldenMimic Attack 3
+wait 0.95
+film stop
+debug place GoldenMimic @8,9
+until body mimic:1:3-15 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 088-golden-mimic/6-die-1.jpg
+wait 0.5
+shot 088-golden-mimic/6-die-2.jpg
+# ---- 89 Crystal mimic
+say 089-crystal-mimic
+debug place CrystalMimic @7,9 hidden
+debug chest CRYSTAL_CHEST @9,9
+wait 0.6
+expect char Chest
+cam cell 8 11 0.83 0 22 60
+film start 089-crystal-mimic/0-hidden-left-chest-right 1.2
+wait 7
+film stop
+debug place CrystalMimic @8,6
+until body mimic:2:3-15 10
+cam first 0 18 60
+wait 0.4
+film start 089-crystal-mimic/1-run 20
+debug act run @8,9
+until anim CrystalMimic Run 3
+wait 0.45
+film stop
+until settled 20
+expect body mimic:2:3-15
+wait 0.6
+shot 089-crystal-mimic/2-idle-1.jpg
+wait 1.33333
+shot 089-crystal-mimic/2-idle-2.jpg
+wait 1.33333
+shot 089-crystal-mimic/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 089-crystal-mimic/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place CrystalMimic @8,10
+until body mimic:2:3-15 10
+cam first 0 24 80
+wait 0.6
+film start 089-crystal-mimic/5-attack 9
+wait 0.12
+debug act attack
+until anim CrystalMimic Attack 3
+wait 0.95
+film stop
+debug place CrystalMimic @8,9
+until body mimic:2:3-15 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 089-crystal-mimic/6-die-1.jpg
+wait 0.5
+shot 089-crystal-mimic/6-die-2.jpg
+# ---- 90 Ebony mimic
+say 090-ebony-mimic
+debug place EbonyMimic @7,9 hidden
+debug chest CHEST @9,9
+wait 0.6
+expect char Chest
+cam cell 8 11 0.83 0 22 60
+film start 090-ebony-mimic/0-hidden-left-chest-right 1.2
+wait 7
+film stop
+debug place EbonyMimic @8,6
+until body mimic:3:3-15 10
+cam first 0 18 60
+wait 0.4
+film start 090-ebony-mimic/1-run 20
+debug act run @8,9
+until anim EbonyMimic Run 3
+wait 0.45
+film stop
+until settled 20
+expect body mimic:3:3-15
+wait 0.6
+shot 090-ebony-mimic/2-idle-1.jpg
+wait 1.33333
+shot 090-ebony-mimic/2-idle-2.jpg
+wait 1.33333
+shot 090-ebony-mimic/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 090-ebony-mimic/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place EbonyMimic @8,10
+until body mimic:3:3-15 10
+cam first 0 24 80
+wait 0.6
+film start 090-ebony-mimic/5-attack 9
+wait 0.12
+debug act attack
+until anim EbonyMimic Attack 3
+wait 0.95
+film stop
+debug place EbonyMimic @8,9
+until body mimic:3:3-15 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 090-ebony-mimic/6-die-1.jpg
+wait 0.5
+shot 090-ebony-mimic/6-die-2.jpg
+# ---- 91 Animated statue
+say 091-animated-statue
+debug place Statue @8,6
+until body statue:0 10
+cam first 0 18 60
+wait 0.4
+film start 091-animated-statue/1-run 20
+debug act run @8,9
+until anim Statue Run 3
+wait 0.45
+film stop
+until settled 20
+expect body statue:0
+wait 0.6
+shot 091-animated-statue/2-idle-1.jpg
+wait 1.16667
+shot 091-animated-statue/2-idle-2.jpg
+wait 1.16667
+shot 091-animated-statue/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 091-animated-statue/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Statue @8,10
+until body statue:0 10
+cam first 0 24 80
+wait 0.6
+film start 091-animated-statue/5-attack 9
+wait 0.12
+debug act attack
+until anim Statue Attack 3
+wait 0.95
+film stop
+debug place Statue @8,9
+until body statue:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 091-animated-statue/6-die-1.jpg
+wait 0.5
+shot 091-animated-statue/6-die-2.jpg

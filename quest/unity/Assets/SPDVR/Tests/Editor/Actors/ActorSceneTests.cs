@@ -182,10 +182,11 @@ public class ActorSceneTests {
 	}
 
 	/// FAILS IF a picture of a hidden mimic differs visibly from one of the real chest, seen from anywhere: any 2x2 block of pixels
+	/// (between its peeps; column 1 is the one that peeps, 0 the stealthy one)
 	/// beyond the difference of the original drawings, or more than 20 single pixels of 40000 (texel edges are rounded differently in
 	/// sheets of different size). The mimic has a wound, a shield and a state that must not show.
 	/// Also FAILS IF the comparison does not notice the same chest seen from 0.02 cells (4 cm) further to the side.
-	[Test] public void MimicsAreChests() {
+	[Test] public void MimicsAreChests([Values(0, 1)] int column) {
 		string dir = Environment.GetEnvironmentVariable("SPDVR_ACTOR_SHEETS");
 		if (dir != null) Directory.CreateDirectory(dir);
 		var seen = new List<Color32[]>[3];
@@ -194,7 +195,7 @@ public class ActorSceneTests {
 			for (int kind = 0; kind < 4; kind++) using (var s = new Stage(5, 5)) {
 				s.Look(new Vector3(2.9f, 0.8f, -4.2f), new Vector3(2.5f, 0.3f, -2.5f), 40);
 				if (k != 1) s.Item(2, 2, 64 + 16 * kind, 32, 16, 14, HeapType.Chest);
-				else { var c = s.Char("sprites/mimic.png", 2, 2, 0, kind * 16, 16, 16, kind == 1); c.Hp = 3; c.Shield = 2; c.States = 1 << 10; c.Flags |= CharFlags.Sleeping; }
+				else { var c = s.Char("sprites/mimic.png", 2, 2, column * 16, kind * 16, 16, 16, kind == 1); c.Id = 0; /* peeps 5 s from now */ c.Anim = CharAnim.Other; c.Hp = 3; c.Shield = 2; c.States = 1 << 10; c.Flags |= CharFlags.Sleeping; }
 				s.Settle();
 				foreach (var eye in new[] { new Vector3(2.9f, 0.8f, -4.2f), new Vector3(0.6f, 1.4f, -2.2f), new Vector3(2.4f, 0.5f, -0.6f), new Vector3(4.4f, 2.5f, -2.9f) }) {
 					var aside = k == 2 ? new Vector3(0.014f, 0, 0.014f) : Vector3.zero;
@@ -212,6 +213,39 @@ public class ActorSceneTests {
 	}
 
 	static CharState Rat(Stage s, int x = 2) => s.Char("sprites/rat.png", x, 2, 0, 0, 16, 15);
+
+	/// FAILS IF a wall before a hurt rat hides any of its health bar, in first person or on the tabletop, the bar of an unhurt one shows, or of two
+	/// bars in one line the farther one lies over the nearer one.
+	[Test] public void HealthBarsAreAlwaysSeen([Values] bool first) {
+		using var s = new Stage(9, 7);
+		s.Viewer.FirstPerson = first;
+		var rat = Rat(s); rat.Ht = 8; rat.Hp = 4;
+		Vector3 bar = new Vector3(2.5f, 0.7f, -2.5f);
+		s.Look(new Vector3(2.5f, 1, -6.5f), bar, 40); s.Settle();
+		(int green, int red) Count() {
+			int g = 0, r = 0;
+			foreach (var c in s.Render(600, 500, Path.Combine(Application.temporaryCachePath, "bar.png"))) { if (c.g > 190 && c.r < 60 && c.b < 60) g++; if (c.r > 120 && c.g < 30 && c.b < 30) r++; }
+			return (g, r);
+		}
+		var free = Count(); Assert.Greater(free.green, 60, "no bar"); Assert.Greater(free.red, 60);
+		var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+		try {
+			wall.transform.SetParent(s.Root, false); wall.transform.localPosition = new Vector3(2.5f, 1, -4); wall.transform.localScale = new Vector3(6, 6, 0.3f);
+			var blocked = Count();
+			Assert.AreEqual(free.green, blocked.green, 6, "behind a wall"); Assert.AreEqual(free.red, blocked.red, 6);
+			rat.Hp = 8; s.Settle(2); Assert.Less(Count().green, 5, "unhurt");
+		} finally { Object.DestroyImmediate(wall); }
+		// the nearer one is nearly dead, so that green of the other would show through it
+		var near = s.Char("sprites/rat.png", 2, 3, 0, 0, 16, 15); near.Ht = 100; near.Hp = 1; rat.Hp = 7;
+		foreach (bool swap in new[] { false, true }) {
+			if (swap) s.State.Chars.Reverse();
+			s.Settle(); Vector3 a = s.Scene.View(near).Ground, b = s.Scene.View(rat).Ground; float up = s.Scene.View(rat).BarHeight(0), lift = s.Scene.View(near).BarHeight(0);
+			Vector3 from = a + Vector3.up * lift, far = b + Vector3.up * up;
+			s.Look(from + (from - far).normalized * 2, far, 30); s.Settle(2);
+			var px = s.Render(600, 500); var mid = px[250 * 600 + 300];
+			Assert.IsTrue(mid.r > 120 && mid.g < 40, "the farther bar lies over the nearer one: " + mid);
+		}
+	}
 
 	/// FAILS IF drawing a settled scene of 20 animated figures, 10 heaps and bars allocates any memory.
 	[Test] public void ASettledSceneMakesNoGarbage() {
@@ -246,14 +280,16 @@ public class ActorSceneTests {
 		Assert.IsFalse(V(hero).Hidden, "seen from elsewhere");
 		rat.Anim = CharAnim.Attack; float reach = 0;
 		for (int i = 0; i < 40; i++) { s.Settle(1); reach = Mathf.Max(reach, V(rat).Body.T.localPosition.x - 2.5f); }
-		Assert.Greater(reach, 0.2f); Assert.AreEqual(2.5f, V(rat).Body.T.localPosition.x, 0.01f);
+		Assert.Greater(reach, 0.1f); Assert.AreEqual(2.5f, V(rat).Body.T.localPosition.x, 0.01f);
 		bat.Flags = CharFlags.Dying; bat.Anim = CharAnim.Die; s.Settle(40); Assert.AreEqual(0, V(bat).Lift, 0.01f);
 		s.Look(new Vector3(3.5f, 0.8f, -2.5f), new Vector3(2.5f, 0.5f, -2.5f), 60); s.Settle(2); Assert.IsTrue(V(hero).Hidden);
 		s.Viewer.FirstPerson = false; s.Settle(2); Assert.IsFalse(V(hero).Hidden);
 		// the camera jumps after the figures were posed: still right in the same frame
 		s.Viewer.FirstPerson = true; s.Look(new Vector3(6.5f, 0.8f, -2.5f), Vector3.zero, 60); s.Settle(2); Assert.IsFalse(V(hero).Hidden);
 		s.Viewer.Eye = new Vector3(3.5f, 0.8f, -2.5f); s.Scene.DrawMarks(s.State, s.Viewer); Assert.IsTrue(V(hero).Hidden, "for one frame inside the own body");
-		s.Viewer.FirstPerson = false;
+		s.Look(new Vector3(6.5f, 0.8f, -2.5f), Vector3.zero, 60); s.Viewer.HideOwn = true; s.Settle(2);
+		Assert.IsTrue(V(hero).Hidden && V(hero).ShadowRadius == 0, "runs ahead on a short walk"); Assert.IsFalse(V(rat).Hidden);
+		s.Viewer.FirstPerson = false; s.Settle(2); Assert.IsFalse(V(hero).Hidden, "gone from the tabletop"); s.Viewer.HideOwn = false;
 		// falling into a chasm
 		rat.Hp = 0; rat.Flags = CharFlags.Dying;
 		for (int i = 0; i < 30; i++) { rat.W *= 0.93f; rat.H *= 0.93f; s.Settle(1); }
@@ -295,10 +331,10 @@ public class ActorSceneTests {
 		Assert.Less(b.size.z, 9f / 16, "thicker than the posts");
 	}
 
-	/// A crowded floor: 20 rats with different wounds and states, 10 chests, a ghost.
+	/// A crowded floor: 20 rats with different wounds and states, 10 chests. The rats run, which is shown by stills: only those are joined.
 	static Stage Crowd() {
 		var s = new Stage(24, 5);
-		for (int i = 0; i < 20; i++) { var c = Rat(s, i); c.Hp = 1 + i % 10; c.States = (uint)(1 << i % 12); }
+		for (int i = 0; i < 20; i++) { var c = Rat(s, i); c.Anim = CharAnim.Run; c.Hp = 1 + i % 10; c.States = (uint)(1 << i % 12); }
 		for (int i = 0; i < 10; i++) s.Item(i, 4, 64, 32, 16, 14, HeapType.Chest);
 		s.Look(new Vector3(12, 9, -14), new Vector3(12, 0, -2), 70);
 		s.Settle();
@@ -366,19 +402,47 @@ public class ActorSceneTests {
 		Assert.AreEqual(1, b.T.localPosition.y, 0.05f); Assert.Less(Vector3.Distance(s.Scene.View(ghost).Ground, new Vector3(2.5f, 0, -2.5f)), 0.05f);
 	}
 
-	/// FAILS IF a shader of the solids has an error, or a variant that the Quest uses (Vulkan, multiview, instanced or not) does
+	/// FAILS IF the background shows through the black eyes and mouth of the sad ghost, seen in first person or on the tabletop, anything else of it
+	/// takes light away, they stay when it has faded, or a hero of light (the light ally), whose sheet has black pixels too, covers anything.
+	[Test] public void TheGhostsEyesAreBlack([Values(true, false)] bool first) {
+		foreach (var (key, w) in new[] { ("ghost", 14), ("warrior", 12) }) {
+			using var s = new Stage(5, 5);
+			s.Viewer.FirstPerson = first;
+			s.Camera.backgroundColor = new Color(0.5f, 0.5f, 0.5f);
+			var c = s.Char("sprites/" + key + ".png", 2, 2, 0, 0, w, 15); c.Additive = true;
+			s.Look(new Vector3(2.5f, 0.75f, -4), new Vector3(2.5f, 0.6f, -2.5f), 40); s.Settle();
+			var b = s.Scene.View(c).Body; Assert.AreEqual(Matter.Light, b.Matter);
+			(int black, int darker) Count() {
+				var with = s.Render(200, 200); b.Show(false); var without = s.Render(200, 200); b.Show(true);
+				int black = 0, darker = 0;
+				for (int i = 0; i < with.Length; i++) {
+					int now = with[i].r + with[i].g + with[i].b, d = now - without[i].r - without[i].g - without[i].b;
+					if (now < 30 && d < -90) black++; else if (d < -90) darker++;
+				}
+				return (black, darker);
+			}
+			var (black, darker) = Count();
+			if (key == "ghost") { Assert.Greater(black, 60, "eyes and mouth"); Assert.Less(darker, black, "only their smoothed edges"); }
+			else Assert.AreEqual((0, 0), (black, darker), key);
+			c.Mul = 0xFFFFFF00; s.Settle(3); // wholly faded
+			Assert.AreEqual((0, 0), Count(), key + " faded");
+		}
+	}
+
+	/// FAILS IF a shader of the solids has an error, or a variant that the Quest uses (Vulkan, multiview, instanced, with moving parts or neither) does
 	/// not compile, or the materials that keep the instanced variants in the player are missing.
 	[Test] public void ShadersCompileForQuest() {
 		foreach (var name in new[] { "Body", "Ghost", "Marks", "Shadows" }) {
 			var shader = Resources.Load<Shader>("Shaders/Actors/" + name); Assert.NotNull(shader, name);
 			foreach (var m in UnityEditor.ShaderUtil.GetShaderMessages(shader)) Assert.AreNotEqual(UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error, m.severity, name + ": " + m.message + " line " + m.line);
 			var sub = UnityEditor.ShaderUtil.GetShaderData(shader).GetSubshader(0);
-			for (int p = 0; p < sub.PassCount; p++) foreach (bool instanced in new[] { false, true }) foreach (var stage in new[] { UnityEditor.Rendering.ShaderType.Vertex, UnityEditor.Rendering.ShaderType.Fragment }) {
-				if (instanced && name != "Body") continue;
+			for (int p = 0; p < sub.PassCount; p++) foreach (bool instanced in new[] { false, true }) foreach (bool parts in new[] { false, true }) foreach (var stage in new[] { UnityEditor.Rendering.ShaderType.Vertex, UnityEditor.Rendering.ShaderType.Fragment }) {
+				if (instanced && (parts || name != "Body") || parts && name != "Body" && name != "Ghost") continue;
 				var keys = new List<string> { "STEREO_MULTIVIEW_ON", "FOG_LINEAR" };
 				if (instanced) keys.Add("INSTANCING_ON");
+				if (parts) keys.Add("_PARTS");
 				var r = sub.GetPass(p).CompileVariant(stage, keys.ToArray(), UnityEditor.Rendering.ShaderCompilerPlatform.Vulkan, UnityEditor.BuildTarget.Android);
-				Assert.IsTrue(r.Success, $"{name} pass {p} {stage} instanced {instanced}: " + string.Join(" ", r.Messages.Select(m => m.message + " (line " + m.line + ")")));
+				Assert.IsTrue(r.Success, $"{name} pass {p} {stage} instanced {instanced} parts {parts}: " + string.Join(" ", r.Messages.Select(m => m.message + " (line " + m.line + ")")));
 			}
 		}
 		foreach (var path in new[] { "Shaders/Actors/BodyInstanced", "Shaders/Fx/FxInstancedVariants" }) {

@@ -21,6 +21,7 @@ Shader "SPDVR/Actors/Body" {
 			#pragma vertex ActorVert
 			#pragma fragment frag
 			#pragma multi_compile_instancing
+			#pragma multi_compile_local_vertex _ _PARTS
 			#pragma multi_compile_vertex _ _ADDITIONAL_LIGHTS
 			#pragma multi_compile_fog
 			#include "ActorLit.hlsl"

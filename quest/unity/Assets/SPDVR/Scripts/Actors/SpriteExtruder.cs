@@ -44,16 +44,21 @@ public struct ExtrudeOptions : IEquatable<ExtrudeOptions> {
 	public int WingLeft, WingRight;
 	/// px per px beyond the bend: how far the wing is raised (negative: lowered), and swept back, away from who sees the front.
 	public float WingRise, WingSweep;
+	/// A true 3D body instead of the raised picture; nothing else here matters then.
+	public Solid Solid;
+	/// Its moving parts kept apart, for a Poser; see Rig.
+	public bool Rigged;
 
 	public static ExtrudeOptions Body => new ExtrudeOptions { DepthScale = 0.85f, MaxHalf = 6.5f, Grounded = true, Back = BackFill.Head };
 
 	public bool Equals(ExtrudeOptions o) => Profile == o.Profile && Back == o.Back && DepthScale == o.DepthScale && MaxHalf == o.MaxHalf
 		&& Grounded == o.Grounded && DropOutline == o.DropOutline && BackOnFarSide == o.BackOnFarSide
-		&& WingLeft == o.WingLeft && WingRight == o.WingRight && WingRise == o.WingRise && WingSweep == o.WingSweep;
+		&& WingLeft == o.WingLeft && WingRight == o.WingRight && WingRise == o.WingRise && WingSweep == o.WingSweep && ReferenceEquals(Solid, o.Solid) && Rigged == o.Rigged;
 	public override bool Equals(object o) => o is ExtrudeOptions e && Equals(e);
 	public override int GetHashCode() => (int)Profile + ((int)Back << 2) + (Grounded ? 16 : 0) + (DropOutline ? 32 : 0)
 		+ (BackOnFarSide ? 64 : 0) + ((int)(DepthScale * 100) << 8) + ((int)(MaxHalf * 10) << 16)
-		+ WingLeft * 7919 + WingRight * 15485863 + (int)(WingRise * 100) * 104729 + (int)(WingSweep * 100) * 1299709;
+		+ WingLeft * 7919 + WingRight * 15485863 + (int)(WingRise * 100) * 104729 + (int)(WingSweep * 100) * 1299709
+		+ (Rigged ? 128 : 0) + (Solid == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Solid));
 }
 
 /// 24 bytes: position in cells (origin: bottom centre of the frame, +x = right on the sheet, -z = towards a viewer who sees
@@ -66,7 +71,7 @@ public struct VoxelVertex {
 }
 
 /// Reusable scratch space and output of one extrusion. Not thread safe: use one per thread.
-public sealed class SpriteExtruder {
+public sealed partial class SpriteExtruder {
 	public const float PxPerCell = 16f;
 	public const int OpaqueAlpha = 200, MinAlpha = 30;
 	const float Overlap = 0.006f;  // px; hides the hairline cracks where merged quads of different size meet
@@ -100,6 +105,7 @@ public sealed class SpriteExtruder {
 		VertexCount = IndexCount = OpaqueIndexCount = translucentCount = 0;
 		bendL = o.WingRight > 0 ? o.WingLeft : -1; bendR = o.WingRight > 0 ? o.WingRight : int.MaxValue; rise = o.WingRise; sweep = o.WingSweep;
 		MinX = MinY = MinZ = float.MaxValue; MaxX = MaxY = MaxZ = float.MinValue;
+		if (o.Solid != null) { BuildSolid(rgba, o.Solid, o.Rigged); return; }
 		int n = w * h;
 		if (alpha.Length < n) {
 			alpha = new byte[n]; half = new int[n]; thick = new float[n]; back = new int[n]; mask = new int[n];

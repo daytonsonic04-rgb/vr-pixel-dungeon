@@ -86,6 +86,9 @@ public sealed class UiMesh {
 		tri.Add(i); tri.Add(i + 1); tri.Add(i + 2);
 	}
 
+	/// Moves what was added since there were 'first' vertices from a sheet of its own to where that one is.
+	public void Place(int first, in UiPose at) { for (int i = first; i < pos.Count; i++) pos[i] = at.ToParent(pos[i]); }
+
 	public void Apply(Mesh m) {
 		m.Clear(true);
 		if (pos.Count == 0) return;

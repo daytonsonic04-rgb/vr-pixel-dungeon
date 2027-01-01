@@ -1,4 +1,4 @@
-# FAILS IF: throwing on oneself by ring or by button does not leave the stone on the hero's cell, a grip near the floor does not pick it up, a right-click menu closes by itself, a trigger while walking does not stop the hero, holding X opens no quick bag
+# FAILS IF: throwing on oneself by ring or by button does not leave the stone on the hero's cell, a trigger at the own feet does not pick it up, a right-click menu closes by itself, a trigger while walking does not stop the hero, holding X opens no quick bag
 until ui 60
 hands on
 debug newgame WARRIOR 12345
@@ -22,9 +22,9 @@ wait 1
 until ready
 expect targeting off
 expect heaps +0 +0 1
-hand right 0.1 0.15 0.2 0 40
+aim right self
 wait 0.5
-click right grip
+click right trigger
 wait 0.8
 until ready
 expect heaps +0 +0 0

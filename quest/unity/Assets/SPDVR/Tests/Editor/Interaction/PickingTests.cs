@@ -33,6 +33,35 @@ public class PickingTests {
 		Assert.AreEqual(PickKind.Char, p.Kind);
 	}
 
+	// FAILS IF: with a statue, barrel or the like between, the floor, an item, a creature or the foot of a wall behind it cannot be pointed at; or
+	// without that it can; or the thing itself cannot be pointed at any more, at its foot or with nothing but a wall or the unknown behind it; or
+	// what one uses (pot, well, barricade, rock and crystal to mine, a closed door) or a wall lets the ray through.
+	[Test] public void SceneryDoesNotStopTheRay() {
+		Pick To(InteractionWorld w, Vector3 at, bool past) => CellPicker.Cast(w, Eye(w), (at - Eye(w)).normalized, false, past);
+		foreach (byte t in new[] { T.STATUE, T.STATUE_SP, T.REGION_DECO, T.REGION_DECO_ALT, T.CUSTOM_DECO, T.CUSTOM_DECO_WTR, T.ALCHEMY, T.WELL, T.BARRICADE, T.MINE_BOULDER, T.MINE_CRYSTAL, T.DOOR, T.WALL }) {
+			bool scenery = System.Array.IndexOf(new[] { T.STATUE, T.STATUE_SP, T.REGION_DECO, T.REGION_DECO_ALT, T.CUSTOM_DECO, T.CUSTOM_DECO_WTR }, t) >= 0;
+			var w = Maps.Make("#########", "#@......#", "#########");
+			int thing = Maps.Cell(w, 2, 1), behind = Maps.Cell(w, 3, 1), last = Maps.Cell(w, 7, 1);
+			Maps.Set(w, thing, t); w.Flags[thing] &= ~CellFlags.Passable;
+			// just over its foot: the ray passes through the thing itself
+			var low = w.Centre(behind) + new Vector3(-0.35f, 0, 0);
+			if (w.BlockHeight(thing) > 0.4f) Assert.AreEqual(thing, To(w, low, false).Cell, "terrain " + t + ": this check sees nothing");
+			var p = To(w, low, true);
+			if (scenery) Assert.AreEqual((PickKind.Floor, behind), (p.Kind, p.Cell), "terrain " + t); else if (w.BlockHeight(thing) > 0.4f) Assert.AreEqual(thing, p.Cell, "terrain " + t);
+			if (!scenery) continue;
+			p = To(w, w.Centre(thing), true); Assert.AreEqual((PickKind.Object, thing), (p.Kind, p.Cell), "its foot, terrain " + t);
+			w.Heaps.Add(new PickHeap { Cell = behind });
+			p = To(w, w.Centre(behind), true); Assert.AreEqual((PickKind.Heap, behind), (p.Kind, p.Cell), "terrain " + t);
+			w.Heaps.Clear(); Maps.Add(w, 10, behind, CharKind.Enemy);
+			p = To(w, w.Centre(behind) + new Vector3(0, 0.2f, 0), true); Assert.AreEqual((PickKind.Char, 10), (p.Kind, p.CharId), "terrain " + t);
+			w.Chars.Clear();
+			for (int x = 3; x <= 7; x++) w.Flags[Maps.Cell(w, x, 1)] = CellFlags.None;
+			Assert.AreEqual(To(w, low, false).Cell, To(w, low, true).Cell, "the unknown, terrain " + t);
+			for (int x = 3; x <= 7; x++) Maps.Set(w, Maps.Cell(w, x, 1), T.WALL);
+			Assert.AreEqual(To(w, low, false).Cell, To(w, low, true).Cell, "a wall, terrain " + t);
+		}
+	}
+
 	// FAILS IF: over water, which lies lower, the cell under the ray's end on the drawn surface is not the one picked; the
 	// bank in front of it is not met; or a heap on a pedestal is not hit where it is drawn, or is still hit on the floor.
 	[Test] public void WaterIsLowAndPedestalsAreHigh() {

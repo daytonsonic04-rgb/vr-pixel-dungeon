@@ -1,0 +1,23 @@
+# The wheel of the quickslots beside the hot bar, with one of each kind: both must say the same.
+# FAILS IF: the wheel does not open.
+# LOOK, wrong is: a number, a level or a small picture in the hot bar that the wheel lacks, other colours, or an item paler than there.
+until ui 60
+hands on
+debug newgame DUELIST 12345
+until ingame 60
+until settled 60
+wait 1
+debug god on
+debug slots
+cam first 180 10
+hand left -0.15 1.3 0.35
+aim left ahead 175 5
+hand right 0.0 1.35 0.3 180 5
+wait 1
+click right stick
+wait 0.5
+expect wheel items
+shot s01-wheel
+cam first 180 25 45
+wait 1
+shot s02-bar

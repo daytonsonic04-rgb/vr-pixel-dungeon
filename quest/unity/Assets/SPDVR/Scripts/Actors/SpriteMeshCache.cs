@@ -26,20 +26,28 @@ public sealed class SpriteMesh {
 	/// Has a second submesh of translucent pixels.
 	public bool Soft { get; internal set; }
 	public int Triangles { get; internal set; }
+	/// Its moving parts, if it was asked for with ExtrudeOptions.Rigged.
+	public Rig Rig { get; internal set; }
+	/// The room it takes up, at rest.
+	public SolidBoxes Boxes { get; internal set; }
 	/// 1..32000, the same for all users of the mesh and as good as unique: the order in which solids are drawn.
 	public int Id { get; internal set; }
 	internal int Counted; // see ActorScene.Count
 
 	internal SpriteMeshCache.Key Key;
 	internal int Refs, Bytes;
-	internal bool Queued, Urgent, Building;
+	internal bool Queued, Building, Awaited;
+	internal volatile Need Need; // the workers look at it too
 	internal readonly LinkedListNode<SpriteMesh> Node; // in the list of unused meshes, oldest first
 	internal SpriteMesh() { Node = new LinkedListNode<SpriteMesh>(this); }
 }
 
+/// How soon a solid is needed: it should be on the screen already; it may be at any moment (the run, the first picture of dying); perhaps some time.
+public enum Need : byte { Now, Soon, Perhaps }
+
 /// Builds the solids of sprite frames on worker threads, uploads a few per rendered frame and keeps the ones used last.
 /// Everything but the workers runs on the main thread. A first animation frame appears one or two rendered frames late;
-/// the rest of its row on the sheet is built ahead, so animations do not wait.
+/// the rest of its row on the sheet is built ahead, so animations do not wait, what may be needed soonest first.
 public sealed class SpriteMeshCache : IDisposable {
 	internal struct Key : IEquatable<Key> {
 		public ISpriteSheet Sheet;
@@ -58,25 +66,28 @@ public sealed class SpriteMeshCache : IDisposable {
 		public byte[] Pixels = new byte[1024];
 		public readonly SpriteExtruder Extruder = new SpriteExtruder();
 		public Exception Error;
+		public SolidBoxes Boxes;
 	}
 
 	/// Unused meshes are dropped, oldest first, while there is more than this.
-	public int MaxBytes = 24 << 20;
+	public int MaxBytes = 64 << 20;
 	/// Meshes sent to the GPU per rendered frame; the budget that keeps new sprites from causing a hitch.
 	public int UploadsPerFrame = 6;
 
 	public int Count => entries.Count;
 	public int Bytes { get; private set; }
 	public int Pending { get; private set; }
+	/// Those of them that are needed now or soon. A new floor is shown when these are there; the others are built in view.
+	public int Awaited { get; private set; }
 	public int Built { get; private set; }
 	public int Evicted { get; private set; }
 
 	readonly Dictionary<Key, SpriteMesh> entries = new Dictionary<Key, SpriteMesh>();
 	readonly LinkedList<SpriteMesh> unused = new LinkedList<SpriteMesh>();
 	// Jobs own big buffers, so there are only a few, reused; requests wait in these queues until one is free.
-	readonly Queue<SpriteMesh> urgent = new Queue<SpriteMesh>(), ahead = new Queue<SpriteMesh>();
+	readonly Queue<SpriteMesh>[] waiting = { new Queue<SpriteMesh>(), new Queue<SpriteMesh>(), new Queue<SpriteMesh>() }; // by Need
 	readonly Stack<Job> free = new Stack<Job>();
-	readonly Queue<Job> todo = new Queue<Job>(), done = new Queue<Job>(); // both guarded by todo
+	readonly List<Job> todo = new List<Job>(); readonly Queue<Job> done = new Queue<Job>(); // both guarded by todo
 	readonly Thread[] workers;
 	int made;
 	bool stop;
@@ -92,7 +103,7 @@ public sealed class SpriteMeshCache : IDisposable {
 
 	/// Holds the solid of a frame; give it back with Release. It may not be Ready yet.
 	public SpriteMesh Acquire(ISpriteSheet sheet, int x, int y, int w, int h, in ExtrudeOptions options) {
-		var e = Find(sheet, x, y, w, h, options, true);
+		var e = Find(sheet, x, y, w, h, options, Need.Now);
 		if (e.Refs++ == 0 && e.Node.List != null) unused.Remove(e.Node);
 		return e;
 	}
@@ -103,22 +114,28 @@ public sealed class SpriteMeshCache : IDisposable {
 	}
 
 	/// Builds a frame that will probably be needed soon, when nothing more urgent waits.
-	public void Ahead(ISpriteSheet sheet, int x, int y, int w, int h, in ExtrudeOptions options) {
-		var e = Find(sheet, x, y, w, h, options, false);
-		if (e.Refs == 0 && e.Node.List == null) unused.AddLast(e.Node);
+	public void Ahead(ISpriteSheet sheet, int x, int y, int w, int h, in ExtrudeOptions options, Need need = Need.Perhaps) {
+		var e = Find(sheet, x, y, w, h, options, need);
+		if (e.Refs > 0) return;
+		// when memory is short, what nobody has used yet and perhaps never will goes before the frames of a run
+		if (need == Need.Perhaps) { if (e.Node.List == null) unused.AddFirst(e.Node); return; }
+		if (e.Node.List != null) unused.Remove(e.Node);
+		unused.AddLast(e.Node);
 	}
 
-	SpriteMesh Find(ISpriteSheet sheet, int x, int y, int w, int h, in ExtrudeOptions options, bool now) {
+	SpriteMesh Find(ISpriteSheet sheet, int x, int y, int w, int h, in ExtrudeOptions options, Need need) {
 		var key = new Key { Sheet = sheet, Version = sheet.Version, X = (short)x, Y = (short)y, W = (short)w, H = (short)h, Options = options };
 		if (!entries.TryGetValue(key, out var e)) {
 			entries.Add(key, e = new SpriteMesh { Key = key, Id = made++ % 32000 + 1 });
 			if (w <= 0 || h <= 0 || w > 256 || h > 256) e.Ready = true;
 		}
-		if (!e.Ready && !e.Building && (!e.Queued || now && !e.Urgent)) {
+		if (!e.Ready && (!e.Queued && !e.Building || need < e.Need)) {
+			e.Need = need;
+			if (need != Need.Perhaps && !e.Awaited) { e.Awaited = true; Awaited++; }
+			if (e.Building) return e; // a worker takes it before the others if none has begun yet
 			if (!e.Queued) Pending++;
 			e.Queued = true;
-			e.Urgent |= now;
-			(now ? urgent : ahead).Enqueue(e);
+			waiting[(int)need].Enqueue(e);
 		}
 		return e;
 	}
@@ -136,16 +153,19 @@ public sealed class SpriteMeshCache : IDisposable {
 		Trim();
 	}
 
+	void Arrived(SpriteMesh e) { if (e.Awaited) { e.Awaited = false; Awaited--; } }
+
 	void Dispatch() {
 		while (free.Count > 0) {
 			SpriteMesh e;
-			if (urgent.Count > 0) e = urgent.Dequeue();
+			if (waiting[0].Count > 0) e = waiting[0].Dequeue();
 			// leave room for urgent work that may come in the next frame
-			else if (ahead.Count > 0 && free.Count > 4) e = ahead.Dequeue();
+			else if (waiting[1].Count > 0 && free.Count > 4) e = waiting[1].Dequeue();
+			else if (waiting[2].Count > 0 && free.Count > 6) e = waiting[2].Dequeue();
 			else return;
-			if (e.Ready || !e.Queued) continue; // was in both queues
+			if (e.Ready || !e.Queued) continue; // was in two queues
 			if (e.Key.Version != e.Key.Sheet.Version) { // the texture changed meanwhile: its successor was requested under a new key
-				e.Queued = false; e.Ready = true; Pending--;
+				e.Queued = false; e.Ready = true; Pending--; Arrived(e);
 				continue;
 			}
 			var j = free.Pop();
@@ -155,7 +175,7 @@ public sealed class SpriteMeshCache : IDisposable {
 			if (j.Pixels.Length < need) j.Pixels = new byte[need];
 			e.Key.Sheet.CopyFrame(e.Key.X, e.Key.Y, e.Key.W, e.Key.H, j.Pixels);
 			e.Queued = false; e.Building = true;
-			lock (todo) { todo.Enqueue(j); Monitor.PulseAll(todo); }
+			lock (todo) { todo.Add(j); Monitor.PulseAll(todo); }
 		}
 	}
 
@@ -165,9 +185,11 @@ public sealed class SpriteMeshCache : IDisposable {
 			lock (todo) {
 				while (todo.Count == 0 && !stop) Monitor.Wait(todo);
 				if (stop) return;
-				j = todo.Dequeue();
+				int k = 0;
+				for (int i = 1; i < todo.Count; i++) if (todo[i].Target.Need < todo[k].Target.Need) k = i;
+				j = todo[k]; todo.RemoveAt(k);
 			}
-			try { j.Extruder.Build(j.Pixels, j.Key.W, j.Key.H, j.Key.X, j.Key.Y, j.SheetW, j.SheetH, j.Key.Options); }
+			try { j.Extruder.Build(j.Pixels, j.Key.W, j.Key.H, j.Key.X, j.Key.Y, j.SheetW, j.SheetH, j.Key.Options); j.Boxes = j.Extruder.Empty ? null : SolidBoxes.From(j.Extruder); }
 			catch (Exception e) { j.Error = e; }
 			lock (todo) { done.Enqueue(j); Monitor.PulseAll(todo); }
 		}
@@ -179,11 +201,11 @@ public sealed class SpriteMeshCache : IDisposable {
 			lock (todo) { if (done.Count == 0) return; j = done.Dequeue(); }
 			var e = j.Target;
 			if (j.Error != null) Debug.LogException(j.Error);
-			else if (!j.Extruder.Empty) Upload(e, j.Extruder);
+			else if (!j.Extruder.Empty) { Upload(e, j.Extruder); e.Boxes = j.Boxes; }
 			e.Ready = true; e.Building = false;
-			Pending--;
+			Pending--; Arrived(e);
 			Built++;
-			j.Target = null; j.Key = default;
+			j.Target = null; j.Key = default; j.Boxes = null;
 			free.Push(j);
 		}
 	}
@@ -213,6 +235,7 @@ public sealed class SpriteMeshCache : IDisposable {
 		e.Mesh = m;
 		e.Soft = soft > 0;
 		e.Triangles = x.Triangles;
+		e.Rig = x.Rig;
 		e.Bytes = x.VertexCount * 24 + x.IndexCount * 2;
 		Bytes += e.Bytes;
 	}

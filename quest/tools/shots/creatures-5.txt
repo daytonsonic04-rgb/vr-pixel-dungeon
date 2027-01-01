@@ -1,0 +1,688 @@
+# Characters 53 to 65, each placed in the real game and photographed. Written by quest/tools/creatures.py; change that, not this.
+# FAILS IF: a character does not appear with the right row of its sheet and a 3D body of its own, does not do what it is told (attack,
+# spell, run), the host refuses a command, or an error is logged.
+# LOOK, wrong is: pink, black, holes, parts missing or apart, sunk or floating (but flyers); its front not towards the player; the
+# three idle pictures the same though its pixel sprite moves, or more movement than the sprite has; an attack that does not reach out
+# or jumps between pictures; feet that slide on the run; a body that is gone at once when it dies; colours unlike the original.
+# For wards, lotus, crystal spire and sentry the idle pictures must be the SAME: they stand still.
+hands on
+hand right 0.25 1.15 0.35
+hand left -0.25 1.15 0.35
+limit 600
+bare on
+until ui 60
+debug newgame WARRIOR AAA-AAA-AAA
+wait 1
+until ingame 60
+until settled 60
+debug goto 4
+until depth 4 90
+until ingame 60
+until settled 60
+until shown 30
+debug stage
+wait 0.5
+until settled 60
+# ---- 53 Gnoll guard
+say 053-gnoll-guard
+debug place GnollGuard @8,6
+until body gnoll_guard:0 10
+cam first 0 18 60
+wait 0.4
+film start 053-gnoll-guard/1-run 20
+debug act run @8,9
+until anim GnollGuard Run 3
+wait 0.45
+film stop
+until settled 20
+expect body gnoll_guard:0
+wait 0.6
+shot 053-gnoll-guard/2-idle-1.jpg
+wait 1.33333
+shot 053-gnoll-guard/2-idle-2.jpg
+wait 1.33333
+shot 053-gnoll-guard/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 053-gnoll-guard/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 18 60
+film start 053-gnoll-guard/4-lunge 9
+wait 0.12
+debug act attack
+until anim GnollGuard Attack 3
+wait 1.1
+film stop
+debug place GnollGuard @8,10
+until body gnoll_guard:0 10
+cam first 0 24 80
+wait 0.6
+film start 053-gnoll-guard/5-attack 9
+wait 0.12
+debug act attack
+until anim GnollGuard Attack 3
+wait 0.95
+film stop
+debug place GnollGuard @8,9
+until body gnoll_guard:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 053-gnoll-guard/6-die-1.jpg
+wait 0.5
+shot 053-gnoll-guard/6-die-2.jpg
+# ---- 54 Gnoll sapper
+say 054-gnoll-sapper
+debug place GnollSapper @8,6
+until body gnoll_sapper:0 10
+cam first 0 18 60
+wait 0.4
+film start 054-gnoll-sapper/1-run 20
+debug act run @8,9
+until anim GnollSapper Run 3
+wait 0.45
+film stop
+until settled 20
+expect body gnoll_sapper:0
+wait 0.6
+shot 054-gnoll-sapper/2-idle-1.jpg
+wait 1.33333
+shot 054-gnoll-sapper/2-idle-2.jpg
+wait 1.33333
+shot 054-gnoll-sapper/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 054-gnoll-sapper/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 18 60
+film start 054-gnoll-sapper/4-zap 9
+wait 0.12
+debug act zap
+until anim GnollSapper Zap 3
+wait 1
+film stop
+debug place GnollSapper @8,10
+until body gnoll_sapper:0 10
+cam first 0 24 80
+wait 0.6
+film start 054-gnoll-sapper/5-attack 9
+wait 0.12
+debug act attack
+until anim GnollSapper Attack 3
+wait 0.95
+film stop
+debug place GnollSapper @8,9
+until body gnoll_sapper:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 054-gnoll-sapper/6-die-1.jpg
+wait 0.5
+shot 054-gnoll-sapper/6-die-2.jpg
+# ---- 55 Gnoll geomancer
+say 055-gnoll-geomancer
+debug place GnollGeomancer @8,5
+until body gnoll_geomancer:0 10
+cam first 0 12 60
+wait 0.4
+film start 055-gnoll-geomancer/1-run 20
+debug act run @8,8
+until anim GnollGeomancer Run 3
+wait 0.45
+film stop
+until settled 20
+expect body gnoll_geomancer:0
+wait 0.6
+shot 055-gnoll-geomancer/2-idle-1.jpg
+wait 1.33333
+shot 055-gnoll-geomancer/2-idle-2.jpg
+wait 1.33333
+shot 055-gnoll-geomancer/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 055-gnoll-geomancer/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 12 60
+film start 055-gnoll-geomancer/4-zap 9
+wait 0.12
+debug act zap
+until anim GnollGeomancer Zap 3
+wait 1
+film stop
+debug place GnollGeomancer @8,9
+until body gnoll_geomancer:0 10
+cam first 0 14 70
+wait 0.6
+film start 055-gnoll-geomancer/5-attack 9
+wait 0.12
+debug act attack
+until anim GnollGeomancer Attack 3
+wait 0.95
+film stop
+debug place GnollGeomancer @8,8
+until body gnoll_geomancer:0 10
+cam first 0 12 60
+wait 0.6
+debug act die
+wait 0.18
+shot 055-gnoll-geomancer/6-die-1.jpg
+wait 0.5
+shot 055-gnoll-geomancer/6-die-2.jpg
+# ---- 56 Fungal sentry
+say 056-fungal-sentry
+debug place FungalSentry @8,8
+until body fungal_sentry:0 10
+cam first 0 12 60
+until settled 20
+expect body fungal_sentry:0
+wait 0.6
+shot 056-fungal-sentry/2-idle-1.jpg
+wait 1.33333
+shot 056-fungal-sentry/2-idle-2.jpg
+wait 1.33333
+shot 056-fungal-sentry/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 056-fungal-sentry/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 12 60
+film start 056-fungal-sentry/4-shoot 9
+wait 0.12
+debug act attack
+until anim FungalSentry Zap 3
+wait 1.1
+film stop
+debug place FungalSentry @8,10
+until body fungal_sentry:0 10
+cam first 0 14 70
+wait 0.6
+film start 056-fungal-sentry/5-attack 9
+wait 0.12
+debug act attack
+until anim FungalSentry Attack 3
+wait 0.95
+film stop
+debug place FungalSentry @8,8
+until body fungal_sentry:0 10
+cam first 0 12 60
+wait 0.6
+debug act die
+wait 0.18
+shot 056-fungal-sentry/6-die-1.jpg
+wait 0.5
+shot 056-fungal-sentry/6-die-2.jpg
+# ---- 57 Fungal core
+say 057-fungal-core
+debug place FungalCore @8,8
+until body fungal_core:0 10
+cam first 0 8 75
+until settled 20
+expect body fungal_core:0
+wait 0.6
+shot 057-fungal-core/2-idle-1.jpg
+wait 1.66667
+shot 057-fungal-core/2-idle-2.jpg
+wait 1.66667
+shot 057-fungal-core/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 60
+wait 0.3
+shot 057-fungal-core/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place FungalCore @8,9
+until body fungal_core:0 10
+cam first 0 10 80
+wait 0.6
+film start 057-fungal-core/5-attack 9
+wait 0.12
+debug act attack
+until anim FungalCore Attack 3
+wait 0.95
+film stop
+debug place FungalCore @8,8
+until body fungal_core:0 10
+cam first 0 8 75
+wait 0.6
+debug act die
+wait 0.18
+shot 057-fungal-core/6-die-1.jpg
+wait 0.5
+shot 057-fungal-core/6-die-2.jpg
+# ---- 58 Ghoul
+say 058-ghoul
+debug place Ghoul @8,6
+until body ghoul:0 10
+cam first 0 18 60
+wait 0.4
+film start 058-ghoul/1-run 20
+debug act run @8,9
+until anim Ghoul Run 3
+wait 0.45
+film stop
+until settled 20
+expect body ghoul:0
+wait 0.6
+shot 058-ghoul/2-idle-1.jpg
+wait 1.33333
+shot 058-ghoul/2-idle-2.jpg
+wait 1.33333
+shot 058-ghoul/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 058-ghoul/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 18 60
+film start 058-ghoul/4-crumple 9
+wait 0.12
+debug act call crumple
+until anim Ghoul Other|Die 3
+wait 1
+film stop
+debug place Ghoul @8,10
+until body ghoul:0 10
+cam first 0 24 80
+wait 0.6
+film start 058-ghoul/5-attack 9
+wait 0.12
+debug act attack
+until anim Ghoul Attack 3
+wait 0.95
+film stop
+debug place Ghoul @8,9
+until body ghoul:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 058-ghoul/6-die-1.jpg
+wait 0.5
+shot 058-ghoul/6-die-2.jpg
+# ---- 59 Fire elemental
+say 059-fire-elemental
+debug place Elemental$FireElemental @8,6
+until body elemental:0:0-13 10
+cam first 0 18 60
+wait 0.4
+film start 059-fire-elemental/1-run 20
+debug act run @8,9
+until anim FireElemental Run 3
+wait 0.45
+film stop
+until settled 20
+expect body elemental:0:0-13
+wait 0.6
+shot 059-fire-elemental/2-idle-1.jpg
+wait 1.06667
+shot 059-fire-elemental/2-idle-2.jpg
+wait 1.06667
+shot 059-fire-elemental/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 059-fire-elemental/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 18 60
+film start 059-fire-elemental/4-zap 9
+wait 0.12
+debug act zap
+until anim FireElemental Zap 3
+wait 1
+film stop
+debug place Elemental$FireElemental @8,10
+until body elemental:0:0-13 10
+cam first 0 24 80
+wait 0.6
+film start 059-fire-elemental/5-attack 9
+wait 0.12
+debug act attack
+until anim FireElemental Attack 3
+wait 0.95
+film stop
+debug place Elemental$FireElemental @8,9
+until body elemental:0:0-13 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 059-fire-elemental/6-die-1.jpg
+wait 0.5
+shot 059-fire-elemental/6-die-2.jpg
+# ---- 60 Newborn fire elemental
+say 060-newborn-fire-elemental
+debug place Elemental$NewbornFireElemental @8,6
+until body elemental:0:14-27 10
+cam first 0 18 60
+wait 0.4
+film start 060-newborn-fire-elemental/1-run 20
+debug act run @8,9
+until anim NewbornFireElemental Run 3
+wait 0.45
+film stop
+until settled 20
+expect body elemental:0:14-27
+wait 0.6
+shot 060-newborn-fire-elemental/2-idle-1.jpg
+wait 0.8
+shot 060-newborn-fire-elemental/2-idle-2.jpg
+wait 0.8
+shot 060-newborn-fire-elemental/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 060-newborn-fire-elemental/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 18 60
+film start 060-newborn-fire-elemental/4-zap 9
+wait 0.12
+debug act zap
+until anim NewbornFireElemental Zap 3
+wait 1
+film stop
+debug place Elemental$NewbornFireElemental @8,9
+until body elemental:0:14-27 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 060-newborn-fire-elemental/6-die-1.jpg
+wait 0.5
+shot 060-newborn-fire-elemental/6-die-2.jpg
+# ---- 61 Frost elemental
+say 061-frost-elemental
+debug place Elemental$FrostElemental @8,6
+until body elemental:0:28-41 10
+cam first 0 18 60
+wait 0.4
+film start 061-frost-elemental/1-run 20
+debug act run @8,9
+until anim FrostElemental Run 3
+wait 0.45
+film stop
+until settled 20
+expect body elemental:0:28-41
+wait 0.6
+shot 061-frost-elemental/2-idle-1.jpg
+wait 1.5
+shot 061-frost-elemental/2-idle-2.jpg
+wait 1.5
+shot 061-frost-elemental/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 061-frost-elemental/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 18 60
+film start 061-frost-elemental/4-zap 9
+wait 0.12
+debug act zap
+until anim FrostElemental Zap 3
+wait 1
+film stop
+debug place Elemental$FrostElemental @8,10
+until body elemental:0:28-41 10
+cam first 0 24 80
+wait 0.6
+film start 061-frost-elemental/5-attack 9
+wait 0.12
+debug act attack
+until anim FrostElemental Attack 3
+wait 0.95
+film stop
+debug place Elemental$FrostElemental @8,9
+until body elemental:0:28-41 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 061-frost-elemental/6-die-1.jpg
+wait 0.5
+shot 061-frost-elemental/6-die-2.jpg
+# ---- 62 Shock elemental
+say 062-shock-elemental
+debug place Elemental$ShockElemental @8,6
+until body elemental:1:0-13 10
+cam first 0 18 60
+wait 0.4
+film start 062-shock-elemental/1-run 20
+debug act run @8,9
+until anim ShockElemental Run 3
+wait 0.45
+film stop
+until settled 20
+expect body elemental:1:0-13
+wait 0.6
+shot 062-shock-elemental/2-idle-1.jpg
+wait 1.33333
+shot 062-shock-elemental/2-idle-2.jpg
+wait 1.33333
+shot 062-shock-elemental/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 062-shock-elemental/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 18 60
+film start 062-shock-elemental/4-zap 9
+wait 0.12
+debug act zap
+until anim ShockElemental Zap 3
+wait 1
+film stop
+debug place Elemental$ShockElemental @8,10
+until body elemental:1:0-13 10
+cam first 0 24 80
+wait 0.6
+film start 062-shock-elemental/5-attack 9
+wait 0.12
+debug act attack
+until anim ShockElemental Attack 3
+wait 0.95
+film stop
+debug place Elemental$ShockElemental @8,9
+until body elemental:1:0-13 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 062-shock-elemental/6-die-1.jpg
+wait 0.5
+shot 062-shock-elemental/6-die-2.jpg
+# ---- 63 Chaos elemental
+say 063-chaos-elemental
+debug place Elemental$ChaosElemental @8,6
+until body elemental:1:14-27 10
+cam first 0 18 60
+wait 0.4
+film start 063-chaos-elemental/1-run 20
+debug act run @8,9
+until anim ChaosElemental Run 3
+wait 0.45
+film stop
+until settled 20
+expect body elemental:1:14-27
+wait 0.6
+shot 063-chaos-elemental/2-idle-1.jpg
+wait 0.8
+shot 063-chaos-elemental/2-idle-2.jpg
+wait 0.8
+shot 063-chaos-elemental/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 063-chaos-elemental/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 18 60
+film start 063-chaos-elemental/4-zap 9
+wait 0.12
+debug act zap
+until anim ChaosElemental Zap 3
+wait 1
+film stop
+debug place Elemental$ChaosElemental @8,10
+until body elemental:1:14-27 10
+cam first 0 24 80
+wait 0.6
+film start 063-chaos-elemental/5-attack 9
+wait 0.12
+debug act attack
+until anim ChaosElemental Attack 3
+wait 0.95
+film stop
+debug place Elemental$ChaosElemental @8,9
+until body elemental:1:14-27 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 063-chaos-elemental/6-die-1.jpg
+wait 0.5
+shot 063-chaos-elemental/6-die-2.jpg
+# ---- 64 Warlock
+say 064-warlock
+debug place Warlock @8,6
+until body warlock:0 10
+cam first 0 18 60
+wait 0.4
+film start 064-warlock/1-run 20
+debug act run @8,9
+until anim Warlock Run 3
+wait 0.45
+film stop
+until settled 20
+expect body warlock:0
+wait 0.6
+shot 064-warlock/2-idle-1.jpg
+wait 1.33333
+shot 064-warlock/2-idle-2.jpg
+wait 1.33333
+shot 064-warlock/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 064-warlock/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 18 60
+film start 064-warlock/4-zap 9
+wait 0.12
+debug act zap
+until anim Warlock Zap 3
+wait 1
+film stop
+debug place Warlock @8,10
+until body warlock:0 10
+cam first 0 24 80
+wait 0.6
+film start 064-warlock/5-attack 9
+wait 0.12
+debug act attack
+until anim Warlock Attack 3
+wait 0.95
+film stop
+debug place Warlock @8,9
+until body warlock:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 064-warlock/6-die-1.jpg
+wait 0.5
+shot 064-warlock/6-die-2.jpg
+# ---- 65 Monk
+say 065-monk
+debug place Monk @8,6
+until body monk:0 10
+cam first 0 18 60
+wait 0.4
+film start 065-monk/1-run 20
+debug act run @8,9
+until anim Monk Run 3
+wait 0.45
+film stop
+until settled 20
+expect body monk:0
+wait 0.6
+shot 065-monk/2-idle-1.jpg
+wait 1.33333
+shot 065-monk/2-idle-2.jpg
+wait 1.33333
+shot 065-monk/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 065-monk/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Monk @8,10
+until body monk:0 10
+wait 0.5
+cam first 0 24 80
+film start 065-monk/4-kick 9
+wait 0.12
+debug act play kick
+until anim Monk Attack|Other 3
+wait 1
+film stop
+debug place Monk @8,10
+until body monk:0 10
+cam first 0 24 80
+wait 0.6
+film start 065-monk/5-attack 9
+wait 0.12
+debug act attack
+until anim Monk Attack 3
+wait 0.95
+film stop
+debug place Monk @8,9
+until body monk:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 065-monk/6-die-1.jpg
+wait 0.5
+shot 065-monk/6-die-2.jpg

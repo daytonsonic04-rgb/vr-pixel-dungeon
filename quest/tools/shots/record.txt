@@ -1,0 +1,14 @@
+# What Tests/Editor/Net/Data/sewers.stream.gz records, see ReplayTests. Once more whenever the protocol changes.
+# FAILS IF: the window of the hero does not open.
+until ui 60
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+wait 1
+debug spawn Rat @+0,-1
+wait 1
+action hero_info
+wait 1
+expect window WndHero
+action back
+wait 1

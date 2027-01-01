@@ -16,22 +16,25 @@ import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
+import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.shatteredpixel.shatteredpixeldungeon.levels.traps.Trap;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Plant;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.QuestScenes;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.CustomTilemap;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.QuestTiles;
+import com.watabou.gltextures.SmartTexture;
 import com.watabou.noosa.Gizmo;
 import com.watabou.noosa.Group;
 import com.watabou.noosa.QuestNoosa;
 import com.watabou.noosa.Tilemap;
+import com.watabou.utils.RectF;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 
 /**
- * Writes the level: the Level, Cells, CustomTiles, Heaps, Traps and Plants messages. It compares with what the client
+ * Writes the level: the Level, Cells, CustomTiles, Heaps, Traps, Plants and Ways messages. It compares with what the client
  * has and sends the differences. Whatever the player has not discovered is not sent, not even in disguise.
  */
 class WorldExport {
@@ -74,6 +77,7 @@ class WorldExport {
 	private final Out heaps = new Out( 1024 ), heapsSent = new Out( 1024 );
 	private final Out traps = new Out( 1024 ), trapsSent = new Out( 1024 );
 	private final Out plants = new Out( 1024 ), plantsSent = new Out( 1024 );
+	private final Out ways = new Out( 256 ), waysSent = new Out( 256 );
 
 	WorldExport( Textures textures, VisualExport visuals ) {
 		this.textures = textures;
@@ -173,6 +177,7 @@ class WorldExport {
 			heapsSent.clear();
 			trapsSent.clear();
 			plantsSent.clear();
+			waysSent.clear();
 			heapsHash = 0;
 			cellsSent = false;
 		}
@@ -185,6 +190,7 @@ class WorldExport {
 		if (now) {
 			traps( out );
 			plants( out );
+			ways( p, out );
 		}
 	}
 
@@ -211,7 +217,7 @@ class WorldExport {
 	}
 
 	private void cells( QuestScenes.Parts p, Out out ) {
-		int[] bases = QuestNoosa.data( p.tiles ), features = QuestNoosa.data( p.terrainFeatures );
+		int[] bases = QuestNoosa.data( p.tiles ), features = QuestNoosa.data( p.terrainFeatures ), occlusions = QuestNoosa.data( p.occlusion );
 		int[] raiseds = QuestNoosa.data( p.raisedTerrain ), walls = QuestNoosa.data( p.walls );
 		byte[] variances = QuestTiles.variance();
 
@@ -240,8 +246,9 @@ class WorldExport {
 				v = (byte)bits;
 				r = variances != null && c < variances.length ? variances[c] : 0;
 				b = (short)bases[c];
-				u = (short)(raiseds[c] >= 0 ? raiseds[c] : walls[c]);
-				f = (short)features[c];
+				//two layers in each, as all of them are drawn: 9 bits for the one, the rest for the other
+				u = (short)(walls[c] + 1 | raiseds[c] + 1 << 9);
+				f = (short)(features[c] + 1 | occlusions[c] << 9);
 			}
 			int g = fogNow[c];
 			if (cellsSent && t == terrain[c] && v == vis[c] && r == variance[c] && b == base[c] && u == raised[c]
@@ -414,6 +421,47 @@ class WorldExport {
 		plants.setI16( plants.payload(), n );
 		plants.end();
 		sendChanged( plants, plantsSent, out );
+	}
+
+	/** the stairs and ladders that the player has found; the Level message only has those known from the start */
+	private void ways( QuestScenes.Parts p, Out out ) {
+		ways.clear();
+		ways.begin( Msg.WAYS ).u8( 0 );
+		int n = 0;
+		for (LevelTransition t : level.transitions.toArray( new LevelTransition[0] )) {
+			int c = t == null ? -1 : known( t.cell() );
+			if (c < 0) continue;
+			int m = level.map[c];
+			//some are only opened later, and until then the place shows as something else
+			if (m != Terrain.ENTRANCE && m != Terrain.ENTRANCE_SP && m != Terrain.EXIT && m != Terrain.LOCKED_EXIT && m != Terrain.UNLOCKED_EXIT) continue;
+			boolean down = t.type == LevelTransition.Type.REGULAR_EXIT, side = t.type == LevelTransition.Type.BRANCH_EXIT;
+			RectF f = QuestNoosa.tile( p.tiles, QuestTiles.way( m ) );
+			SmartTexture tex = QuestNoosa.texture( p.tiles );
+			if (f == null) continue;
+			n++;
+			ways.i32( c ).u8( down ? 1 : side ? 2 : 0 );
+			VisualExport.frame( ways, textures.id( tex ), f, tex.width, tex.height );
+			ways.str( level.tileName( m ) );
+		}
+		ways.data[ways.payload()] = (byte)n;
+		ways.end();
+		sendChanged( ways, waysSent, out );
+	}
+
+	/** whether the client knows that the hero has had the cell in view: then the game shows for good what lies there */
+	boolean visited( int cell ) {
+		return (vis[cell] & (VISITED | FOV)) != 0;
+	}
+
+	/** whether the client has been told of the cell at all */
+	boolean told( int cell ) {
+		return (vis[cell] & (VISITED | MAPPED | FOV)) != 0;
+	}
+
+	/** whether the fog hides a point, in px, or the client has not been told of its cell yet */
+	boolean unseen( float x, float y ) {
+		int cx = (int)Math.floor( x / 16 ), cy = (int)Math.floor( y / 16 );
+		return cx < 0 || cy < 0 || cx >= w || cy >= h || fogNow[cx + cy * w] == UNSEEN || vis[cx + cy * w] == 0;
 	}
 
 	static void sendChanged( Out now, Out sent, Out out ) {

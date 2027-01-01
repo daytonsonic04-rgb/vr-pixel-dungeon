@@ -45,7 +45,7 @@ public sealed unsafe class StateDecoder {
 		for (int i = 0; i < s.Visuals.Count; i++) s.VisualRemoved.Fire(s.Visuals[i]);
 		s.Chars.Clear(); s.CharById.Clear();
 		s.Visuals.Clear(); s.VisualById.Clear();
-		s.Heaps.Clear(); s.Traps.Clear(); s.Plants.Clear();
+		s.Heaps.Clear(); s.Traps.Clear(); s.Plants.Clear(); s.Sights.Clear(); s.Ways.Clear();
 		s.Hero = null;
 		s.Player.Valid = false;
 		s.Player.QuickSlots.Clear(); s.Player.Buffs.Clear();
@@ -60,6 +60,7 @@ public sealed unsafe class StateDecoder {
 		texturesChanged.Clear(); cellsChanged.Clear(); oneShots.Clear();
 		sceneDirty = levelDirty = customDirty = heapsDirty = trapsDirty = plantsDirty = playerDirty = regionsDirty =
 			targetingDirty = textDirty = tickEnded = false;
+		s.WandAsks = -1;
 		s.Reset.Fire();
 	}
 
@@ -80,6 +81,8 @@ public sealed unsafe class StateDecoder {
 				case Msg.CharExtra: CharExtra(ref r); break;
 				case Msg.Hints: Hints(ref r); break;
 				case Msg.Heaps: Heaps(ref r); break;
+				case Msg.Sight: Sight(ref r); break;
+				case Msg.Ways: Ways(ref r); break;
 				case Msg.Traps: Traps(ref r); break;
 				case Msg.Plants: Plants(ref r); break;
 				case Msg.Player: Player(ref r); break;
@@ -160,7 +163,7 @@ public sealed unsafe class StateDecoder {
 			switch (o.Kind) {
 				case OneShotKind.Sound: s.SoundPlayed.Fire(o.Sound); break;
 				case OneShotKind.Music: s.MusicCommand.Fire(o.Music); break;
-				case OneShotKind.Event: s.EventRaised.Fire(o.Event); break;
+				case OneShotKind.Event: if (o.Event.Name == "wandAsks") s.WandAsks = o.Event.A; s.EventRaised.Fire(o.Event); break;
 				default: s.LogAdded.Fire(o.Log); break;
 			}
 		}
@@ -210,7 +213,7 @@ public sealed unsafe class StateDecoder {
 		}
 		s.Level = l;
 		s.CustomTiles.Clear();
-		s.Heaps.Clear(); s.Traps.Clear(); s.Plants.Clear();
+		s.Heaps.Clear(); s.Traps.Clear(); s.Plants.Clear(); s.Sights.Clear(); s.Ways.Clear();
 		cellsChanged.Clear();
 		levelDirty = customDirty = heapsDirty = trapsDirty = plantsDirty = true;
 	}
@@ -382,6 +385,30 @@ public sealed unsafe class StateDecoder {
 		heapsDirty = true;
 	}
 
+	readonly List<SightState> sights = new List<SightState>();
+	readonly List<WayState> ways = new List<WayState>();
+
+	/// Like Hints, this and Ways are read completely before anything is kept.
+	void Sight(ref ByteReader r) {
+		sights.Clear();
+		int n = r.U16();
+		for (int i = 0; i < n; i++) {
+			var x = new SightState { Id = r.I32(), Cell = r.I32() };
+			int bits = r.U8();
+			x.Sees = (bits & 1) != 0; x.Noticed = (bits & 2) != 0; x.Chest = (bits & 4) != 0; x.Sensed = (bits & 8) != 0; x.Friend = (bits & 16) != 0;
+			x.Frame = Frame(ref r); x.Name = r.Str();
+			sights.Add(x);
+		}
+		s.Sights.Clear(); s.Sights.AddRange(sights);
+	}
+
+	void Ways(ref ByteReader r) {
+		ways.Clear();
+		int n = r.U8();
+		for (int i = 0; i < n; i++) ways.Add(new WayState { Cell = r.I32(), Kind = r.U8(), Frame = Frame(ref r), Name = r.Str() });
+		s.Ways.Clear(); s.Ways.AddRange(ways);
+	}
+
 	void Traps(ref ByteReader r) {
 		s.Traps.Clear();
 		int n = r.U16();
@@ -411,7 +438,7 @@ public sealed unsafe class StateDecoder {
 		p.QuickSlots.Clear();
 		int n = r.U8();
 		for (int i = 0; i < n; i++)
-			p.QuickSlots.Add(new QuickSlotState { Has = r.Bool(), Frame = Frame(ref r), Quantity = r.I32(), Usable = r.Bool(), Name = r.Str() });
+			p.QuickSlots.Add(new QuickSlotState { Has = r.Bool(), Frame = Frame(ref r), Quantity = r.I32(), Usable = r.Bool(), Status = r.Str(), StatusColor = r.U32(), Level = r.Str(), LevelColor = r.U32(), Icon = Frame(ref r), Name = r.Str() });
 		p.Buffs.Clear();
 		n = r.U8();
 		for (int i = 0; i < n; i++) p.Buffs.Add(new BuffState { Icon = r.I16(), Tint = r.U32(), Fade = r.F32(), Name = r.Str() });

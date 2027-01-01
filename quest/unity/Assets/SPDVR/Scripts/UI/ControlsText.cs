@@ -23,22 +23,23 @@ public static class ControlsText {
 		Add("click", weapon + " trigger", "Walk there, attack, open, take");
 		Add("swing", "Swing the weapon", "Attack who stands before you");
 		Add("aim", weapon + " trigger held", "Aim a throw or a wand; let go to use it");
+		Add("zap", weapon + " trigger, staff or wand", "At an enemy: once to confirm, again to shoot");
 		Add("cancel", high, "Cancel aiming, close, stop");
 		Add("wait", low, "Wait a turn");
-		Add("search", low + " held", "Search around you");
-		Add("examine", weapon + " stick pressed", "Examine: then point at something");
-		Add("turn", weapon + " stick", "Turn");
+		Add("rest", off + " grip", "Long wait: rest until something happens");
+		Add("look", offHigh, "Inspect: then point. Again: cancel");
+		Add("search", offHigh + " held", "Search around you");
+		Add("examine", weapon + " grip", "Examine: then point. Again: cancel");
+		Add("items", weapon + " stick pressed", "Items: tilt to one, let go to use it");
+		Add("turn", weapon + " stick", "Turn, in menus too");
 		Add("zoom", weapon + " stick", "On the tabletop: up and down zoom");
 		Add("step", off + " stick", "Take steps");
 		Add("view", off + " stick pressed", "Dungeon or tabletop view");
 		Add("inventory", offLow, "Inventory");
 		Add("bag", offLow + " held", "Quick bag");
-		Add("rest", offHigh, "Rest until something happens");
 		Add("game", "Menu button", "Game menu: settings, save and leave"); // on the left controller for either hand
-		Add("wheel", off + " grip held", "Wheel: quickslots and all other actions");
-		Add("assign", off + " trigger on the wheel", "Put something else into that slot");
 		Add("menu", off + " trigger", "Choices for where the other hand points");
-		Add("pickup", "Grip near the floor", "Pick up what lies at your feet");
+		Add("pickup", weapon + " trigger at your feet", "Pick up what lies there");
 		Add("self", "\"On myself\" at the wrist", "Your own place: stairs, or aim at yourself");
 		return rows;
 	}

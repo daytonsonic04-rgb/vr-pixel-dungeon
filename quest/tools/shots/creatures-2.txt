@@ -1,0 +1,647 @@
+# Characters 14 to 26, each placed in the real game and photographed. Written by quest/tools/creatures.py; change that, not this.
+# FAILS IF: a character does not appear with the right row of its sheet and a 3D body of its own, does not do what it is told (attack,
+# spell, run), the host refuses a command, or an error is logged.
+# LOOK, wrong is: pink, black, holes, parts missing or apart, sunk or floating (but flyers); its front not towards the player; the
+# three idle pictures the same though its pixel sprite moves, or more movement than the sprite has; an attack that does not reach out
+# or jumps between pictures; feet that slide on the run; a body that is gone at once when it dies; colours unlike the original.
+# For wards, lotus, crystal spire and sentry the idle pictures must be the SAME: they stand still.
+hands on
+hand right 0.25 1.15 0.35
+hand left -0.25 1.15 0.35
+limit 600
+bare on
+until ui 60
+debug newgame WARRIOR AAA-AAA-AAA
+wait 1
+until ingame 60
+until settled 60
+debug goto 4
+until depth 4 90
+until ingame 60
+until settled 60
+until shown 30
+debug stage
+wait 0.5
+until settled 60
+# ---- 14 Gnoll trickster
+say 014-gnoll-trickster
+debug place GnollTrickster @8,6
+until body gnoll:2 10
+cam first 0 18 60
+wait 0.4
+film start 014-gnoll-trickster/1-run 20
+debug act run @8,9
+until anim GnollTrickster Run 3
+wait 0.45
+film stop
+until settled 20
+expect body gnoll:2
+wait 0.6
+shot 014-gnoll-trickster/2-idle-1.jpg
+wait 1.33333
+shot 014-gnoll-trickster/2-idle-2.jpg
+wait 1.33333
+shot 014-gnoll-trickster/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 014-gnoll-trickster/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place GnollTrickster @8,8
+until body gnoll:2 10
+wait 0.5
+cam first 0 18 60
+film start 014-gnoll-trickster/4-throw 9
+wait 0.12
+debug act attack
+until anim GnollTrickster Attack|Zap|Other 3
+wait 1.1
+film stop
+debug place GnollTrickster @8,10
+until body gnoll:2 10
+cam first 0 24 80
+wait 0.6
+film start 014-gnoll-trickster/5-attack 9
+wait 0.12
+debug act attack
+until anim GnollTrickster Attack 3
+wait 0.95
+film stop
+debug place GnollTrickster @8,9
+until body gnoll:2 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 014-gnoll-trickster/6-die-1.jpg
+wait 0.5
+shot 014-gnoll-trickster/6-die-2.jpg
+# ---- 15 Crab
+say 015-crab
+debug place Crab @8,6
+until body crab:0 10
+cam first 0 18 60
+wait 0.4
+film start 015-crab/1-run 20
+debug act run @8,9
+until anim Crab Run 3
+wait 0.45
+film stop
+until settled 20
+expect body crab:0
+wait 0.6
+shot 015-crab/2-idle-1.jpg
+wait 0.933333
+shot 015-crab/2-idle-2.jpg
+wait 0.933333
+shot 015-crab/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 015-crab/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Crab @8,10
+until body crab:0 10
+cam first 0 24 80
+wait 0.6
+film start 015-crab/5-attack 9
+wait 0.12
+debug act attack
+until anim Crab Attack 3
+wait 0.95
+film stop
+debug place Crab @8,9
+until body crab:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 015-crab/6-die-1.jpg
+wait 0.5
+shot 015-crab/6-die-2.jpg
+# ---- 16 Hermit crab
+say 016-hermit-crab
+debug place HermitCrab @8,6
+until body crab:1 10
+cam first 0 18 60
+wait 0.4
+film start 016-hermit-crab/1-run 20
+debug act run @8,9
+until anim HermitCrab Run 3
+wait 0.45
+film stop
+until settled 20
+expect body crab:1
+wait 0.6
+shot 016-hermit-crab/2-idle-1.jpg
+wait 1.53333
+shot 016-hermit-crab/2-idle-2.jpg
+wait 1.53333
+shot 016-hermit-crab/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 016-hermit-crab/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place HermitCrab @8,10
+until body crab:1 10
+cam first 0 24 80
+wait 0.6
+film start 016-hermit-crab/5-attack 9
+wait 0.12
+debug act attack
+until anim HermitCrab Attack 3
+wait 0.95
+film stop
+debug place HermitCrab @8,9
+until body crab:1 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 016-hermit-crab/6-die-1.jpg
+wait 0.5
+shot 016-hermit-crab/6-die-2.jpg
+# ---- 17 Great crab
+say 017-great-crab
+debug place GreatCrab @8,6
+until body crab:2 10
+cam first 0 18 60
+wait 0.4
+film start 017-great-crab/1-run 20
+debug act run @8,9
+until anim GreatCrab Run 3
+wait 0.45
+film stop
+until settled 20
+expect body crab:2
+wait 0.6
+shot 017-great-crab/2-idle-1.jpg
+wait 1.33333
+shot 017-great-crab/2-idle-2.jpg
+wait 1.33333
+shot 017-great-crab/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 017-great-crab/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place GreatCrab @8,10
+until body crab:2 10
+cam first 0 24 80
+wait 0.6
+film start 017-great-crab/5-attack 9
+wait 0.12
+debug act attack
+until anim GreatCrab Attack 3
+wait 0.95
+film stop
+debug place GreatCrab @8,9
+until body crab:2 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 017-great-crab/6-die-1.jpg
+wait 0.5
+shot 017-great-crab/6-die-2.jpg
+# ---- 18 Swarm of flies
+say 018-swarm-of-flies
+debug place Swarm @8,6
+until body swarm:0 10
+cam first 0 18 60
+wait 0.4
+film start 018-swarm-of-flies/1-run 20
+debug act run @8,9
+until anim Swarm Run 3
+wait 0.45
+film stop
+until settled 20
+expect body swarm:0
+wait 0.6
+shot 018-swarm-of-flies/2-idle-1.jpg
+wait 1.06667
+shot 018-swarm-of-flies/2-idle-2.jpg
+wait 1.06667
+shot 018-swarm-of-flies/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 018-swarm-of-flies/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Swarm @8,10
+until body swarm:0 10
+cam first 0 24 80
+wait 0.6
+film start 018-swarm-of-flies/5-attack 9
+wait 0.12
+debug act attack
+until anim Swarm Attack 3
+wait 0.95
+film stop
+debug place Swarm @8,9
+until body swarm:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 018-swarm-of-flies/6-die-1.jpg
+wait 0.5
+shot 018-swarm-of-flies/6-die-2.jpg
+# ---- 19 Slime
+say 019-slime
+debug place Slime @8,6
+until body slime:0 10
+cam first 0 18 60
+wait 0.4
+film start 019-slime/1-run 20
+debug act run @8,9
+until anim Slime Run 3
+wait 0.45
+film stop
+until settled 20
+expect body slime:0
+wait 0.6
+shot 019-slime/2-idle-1.jpg
+wait 1.33333
+shot 019-slime/2-idle-2.jpg
+wait 1.33333
+shot 019-slime/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 019-slime/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Slime @8,10
+until body slime:0 10
+cam first 0 24 80
+wait 0.6
+film start 019-slime/5-attack 9
+wait 0.12
+debug act attack
+until anim Slime Attack 3
+wait 0.95
+film stop
+debug place Slime @8,9
+until body slime:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 019-slime/6-die-1.jpg
+wait 0.5
+shot 019-slime/6-die-2.jpg
+# ---- 20 Caustic slime
+say 020-caustic-slime
+debug place CausticSlime @8,6
+until body slime:1 10
+cam first 0 18 60
+wait 0.4
+film start 020-caustic-slime/1-run 20
+debug act run @8,9
+until anim CausticSlime Run 3
+wait 0.45
+film stop
+until settled 20
+expect body slime:1
+wait 0.6
+shot 020-caustic-slime/2-idle-1.jpg
+wait 1.33333
+shot 020-caustic-slime/2-idle-2.jpg
+wait 1.33333
+shot 020-caustic-slime/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 020-caustic-slime/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place CausticSlime @8,10
+until body slime:1 10
+cam first 0 24 80
+wait 0.6
+film start 020-caustic-slime/5-attack 9
+wait 0.12
+debug act attack
+until anim CausticSlime Attack 3
+wait 0.95
+film stop
+debug place CausticSlime @8,9
+until body slime:1 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 020-caustic-slime/6-die-1.jpg
+wait 0.5
+shot 020-caustic-slime/6-die-2.jpg
+# ---- 21 Goo
+say 021-goo
+debug place Goo @8,6
+until body goo:0 10
+cam first 0 18 60
+wait 0.4
+film start 021-goo/1-run 20
+debug act run @8,9
+until anim Goo Run 3
+wait 0.45
+film stop
+until settled 20
+expect body goo:0
+wait 0.6
+shot 021-goo/2-idle-1.jpg
+wait 1.33333
+shot 021-goo/2-idle-2.jpg
+wait 1.33333
+shot 021-goo/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 021-goo/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+cam first 0 18 60
+film start 021-goo/4-pump 9
+wait 0.12
+debug act call pumpUp 2
+until anim Goo Other 3
+wait 2
+film stop
+cam first 0 18 60
+film start 021-goo/4-burst 9
+wait 0.12
+debug act play pumpAttack
+until anim Goo Other|Zap 3
+wait 1.2
+film stop
+debug place Goo @8,10
+until body goo:0 10
+cam first 0 24 80
+wait 0.6
+film start 021-goo/5-attack 9
+wait 0.12
+debug act attack
+until anim Goo Attack 3
+wait 0.95
+film stop
+debug place Goo @8,9
+until body goo:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 021-goo/6-die-1.jpg
+wait 0.5
+shot 021-goo/6-die-2.jpg
+# ---- 22 Sad ghost
+say 022-sad-ghost
+debug place GhostHero @8,6 foe
+until body ghost:0 10
+cam first 0 18 60
+wait 0.4
+film start 022-sad-ghost/1-run 20
+debug act run @8,9
+until anim GhostHero Run 3
+wait 0.45
+film stop
+until settled 20
+expect body ghost:0
+wait 0.6
+shot 022-sad-ghost/2-idle-1.jpg
+wait 1.6
+shot 022-sad-ghost/2-idle-2.jpg
+wait 1.6
+shot 022-sad-ghost/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 022-sad-ghost/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place GhostHero @8,10 foe
+until body ghost:0 10
+cam first 0 24 80
+wait 0.6
+film start 022-sad-ghost/5-attack 9
+wait 0.12
+debug act attack
+until anim GhostHero Attack 3
+wait 0.95
+film stop
+debug place GhostHero @8,9 foe
+until body ghost:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 022-sad-ghost/6-die-1.jpg
+wait 0.5
+shot 022-sad-ghost/6-die-2.jpg
+# ---- 23 Skeleton
+say 023-skeleton
+debug place Skeleton @8,6
+until body skeleton:0 10
+cam first 0 18 60
+wait 0.4
+film start 023-skeleton/1-run 20
+debug act run @8,9
+until anim Skeleton Run 3
+wait 0.45
+film stop
+until settled 20
+expect body skeleton:0
+wait 0.6
+shot 023-skeleton/2-idle-1.jpg
+wait 1.33333
+shot 023-skeleton/2-idle-2.jpg
+wait 1.33333
+shot 023-skeleton/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 023-skeleton/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Skeleton @8,10
+until body skeleton:0 10
+cam first 0 24 80
+wait 0.6
+film start 023-skeleton/5-attack 9
+wait 0.12
+debug act attack
+until anim Skeleton Attack 3
+wait 0.95
+film stop
+debug place Skeleton @8,9
+until body skeleton:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 023-skeleton/6-die-1.jpg
+wait 0.5
+shot 023-skeleton/6-die-2.jpg
+# ---- 24 Bearded skeleton
+say 024-bearded-skeleton
+debug place VaultSkeleton @8,6
+until body skeleton:1 10
+cam first 0 18 60
+wait 0.4
+film start 024-bearded-skeleton/1-run 20
+debug act run @8,9
+until anim VaultSkeleton Run 3
+wait 0.45
+film stop
+until settled 20
+expect body skeleton:1
+wait 0.6
+shot 024-bearded-skeleton/2-idle-1.jpg
+wait 1.33333
+shot 024-bearded-skeleton/2-idle-2.jpg
+wait 1.33333
+shot 024-bearded-skeleton/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 024-bearded-skeleton/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place VaultSkeleton @8,10
+until body skeleton:1 10
+cam first 0 24 80
+wait 0.6
+film start 024-bearded-skeleton/5-attack 9
+wait 0.12
+debug act attack
+until anim VaultSkeleton Attack 3
+wait 0.95
+film stop
+debug place VaultSkeleton @8,9
+until body skeleton:1 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 024-bearded-skeleton/6-die-1.jpg
+wait 0.5
+shot 024-bearded-skeleton/6-die-2.jpg
+# ---- 25 Thief
+say 025-thief
+debug place Thief @8,6
+until body thief:0 10
+cam first 0 18 60
+wait 0.4
+film start 025-thief/1-run 20
+debug act run @8,9
+until anim Thief Run 3
+wait 0.45
+film stop
+until settled 20
+expect body thief:0
+wait 0.6
+shot 025-thief/2-idle-1.jpg
+wait 1.5
+shot 025-thief/2-idle-2.jpg
+wait 1.5
+shot 025-thief/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 025-thief/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Thief @8,10
+until body thief:0 10
+cam first 0 24 80
+wait 0.6
+film start 025-thief/5-attack 9
+wait 0.12
+debug act attack
+until anim Thief Attack 3
+wait 0.95
+film stop
+debug place Thief @8,9
+until body thief:0 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 025-thief/6-die-1.jpg
+wait 0.5
+shot 025-thief/6-die-2.jpg
+# ---- 26 Bandit
+say 026-bandit
+debug place Bandit @8,6
+until body thief:1 10
+cam first 0 18 60
+wait 0.4
+film start 026-bandit/1-run 20
+debug act run @8,9
+until anim Bandit Run 3
+wait 0.45
+film stop
+until settled 20
+expect body thief:1
+wait 0.6
+shot 026-bandit/2-idle-1.jpg
+wait 1.5
+shot 026-bandit/2-idle-2.jpg
+wait 1.5
+shot 026-bandit/2-idle-3.jpg
+mode diorama
+wait 1.4
+cam cell 10.6 11.2 2.2 -57 27 45
+wait 0.3
+shot 026-bandit/3-top.jpg
+cam first 0 0
+mode first
+wait 0.7
+debug place Bandit @8,10
+until body thief:1 10
+cam first 0 24 80
+wait 0.6
+film start 026-bandit/5-attack 9
+wait 0.12
+debug act attack
+until anim Bandit Attack 3
+wait 0.95
+film stop
+debug place Bandit @8,9
+until body thief:1 10
+cam first 0 18 60
+wait 0.6
+debug act die
+wait 0.18
+shot 026-bandit/6-die-1.jpg
+wait 0.5
+shot 026-bandit/6-die-2.jpg

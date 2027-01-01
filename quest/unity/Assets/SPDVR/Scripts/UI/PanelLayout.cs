@@ -20,6 +20,7 @@ public struct PanelPlacement {
 	public float Mpp;      // metres per surface pixel
 	public float Radius;   // curve, 0 = flat
 	public int Order;      // drawing order, higher in front
+	public bool Locked; // fixed to the head like the mini map, not hanging in the room
 	public bool SeeThrough; // transparent pixels let the ray pass to the world
 	public bool Passive;   // never takes input
 	/// Regions lying over this one, whose pixels are cut out.
@@ -34,7 +35,6 @@ public sealed class PanelLayout {
 	public float Size = 1f;           // user scale
 	public bool LeftHanded;           // mirrors the sides
 	public bool Diorama;              // keeps the space over the table free
-	public bool Choosing;             // the game waits for an item from its inventory pane
 
 	public readonly List<PanelPlacement> Panels = new List<PanelPlacement>(16);
 	public bool HasWindow { get; private set; }
@@ -73,6 +73,11 @@ public sealed class PanelLayout {
 		}
 		Centre(regions, surfaceW, surfaceH);
 		Zoom(regions, surfaceW, surfaceH);
+		for (int i = 0; i < regions.Count; i++)
+			if (regions[i].Kind == RegionKind.Toolbar && regions[i].H > 0) {
+				float mpp = MppFor(BarDegrees * Mathf.Min(Size, 1.25f), BarDistance, surfaceW);
+				barUp = Mathf.Atan(regions[i].H * mpp / BarDistance) * Mathf.Rad2Deg; barWide = regions[i].W * mpp;
+			}
 		int front = 0, hud = 0;
 		for (int i = 0; i < regions.Count; i++) {
 			var r = regions[i];
@@ -98,11 +103,21 @@ public sealed class PanelLayout {
 				Panels.Add(p);
 				continue;
 			}
+			if (r.Kind == RegionKind.Log) { p.Px = px = AboveStatus(px, regions); if (px.H <= 0) continue; }
 			if (!PlaceHud(r.Kind, ref p, surfaceW, surfaceH)) continue;
 			if (Covered(px)) continue;
 			p.Order = p.Anchor == UiAnchor.Wrist ? 38 : 10 + hud++;
 			Panels.Add(p);
 		}
+		// a message of the game lies over the end of the log on the surface and hangs elsewhere here: no scrap of it in the log
+		if (front == 0)
+			for (int i = 0; i < Panels.Count; i++) {
+				var p = Panels[i];
+				if (p.Kind != RegionKind.Toast) continue;
+				Covers.Add(new PxRect(p.Px.X - 1, p.Px.Y - 1, p.Px.W + 2, p.Px.H + 2)); // its soft edge too
+				p.CoverFrom = int.MaxValue;
+				Panels[i] = p;
+			}
 		PlaceTips(regions, surfaceW, surfaceH);
 	}
 
@@ -143,8 +158,8 @@ public sealed class PanelLayout {
 			if (!IsFront(r) || r.W <= 0 || r.H <= 0) continue;
 			set = set * 31 + r.Id;
 			var px = Clip(r, w, h);
-			x = Mathf.Max(x, Mathf.Abs(px.X - middle.x), Mathf.Abs(px.Right - middle.x));
-			y = Mathf.Max(y, Mathf.Abs(px.Y - middle.y), Mathf.Abs(px.Bottom - middle.y));
+			x = Mathf.Max(x, Mathf.Max(Mathf.Abs(px.X - middle.x), Mathf.Abs(px.Right - middle.x)));
+			y = Mathf.Max(y, Mathf.Max(Mathf.Abs(px.Y - middle.y), Mathf.Abs(px.Bottom - middle.y)));
 		}
 		float fits = Mathf.Clamp(Mathf.Min(ZoomedWidth * w / (2 * x), ZoomedHeight * w / (2 * y)), 1, MostZoom);
 		// a window that changes its size does not breathe; it only shrinks when it would not fit any more
@@ -170,7 +185,7 @@ public sealed class PanelLayout {
 			float nearest = 60; // pixels
 			for (int k = 0; k < panels; k++) {
 				var q = Panels[k].Px;
-				float dx = Mathf.Max(0, q.X - px.Right, px.X - q.Right), dy = Mathf.Max(0, q.Y - px.Bottom, px.Y - q.Bottom);
+				float dx = Mathf.Max(0, Mathf.Max(q.X - px.Right, px.X - q.Right)), dy = Mathf.Max(0, Mathf.Max(q.Y - px.Bottom, px.Y - q.Bottom));
 				if (Panels[k].Passive || dx + dy > nearest) continue;
 				at = k; nearest = dx + dy; // of several the last one, which is the uppermost
 			}
@@ -190,15 +205,30 @@ public sealed class PanelLayout {
 		return false;
 	}
 
+	/// The log's last rows lie over the frame of the status below it, which would hang under the text as a thin line.
+	static PxRect AboveStatus(PxRect log, List<UiRegion> regions) {
+		for (int i = 0; i < regions.Count; i++) {
+			var s = regions[i];
+			if (s.Kind != RegionKind.Status || s.W <= 0 || s.X >= log.Right || s.X + s.W <= log.X || s.Y <= log.Y) continue;
+			log.H = Mathf.Min(log.H, s.Y - 1 - log.Y); // one more, for the filter
+		}
+		return log;
+	}
+
 	static PxRect Clip(in UiRegion r, int w, int h) {
 		float x0 = Mathf.Max(0, r.X), y0 = Mathf.Max(0, r.Y);
 		return new PxRect(x0, y0, Mathf.Min(w, r.X + r.W) - x0, Mathf.Min(h, r.Y + r.H) - y0);
 	}
 
+	/// The hot bar's lower edge, as low as one sees with the eyes alone; and what is free between it and the inventory over it.
+	public const float BarPitch = -34, PaneGap = 1.8f, BarDistance = 0.75f;
+	const float BarDegrees = 47;
+	float barUp = 4, barWide; // the height of the bar, degrees; its width, metres
+	const float LogYaw = 34; // its outer edge, from where the text runs inwards
 	const float LogScale = 1.25f; // to be read without leaning over to it
 	bool PlaceHud(RegionKind kind, ref PanelPlacement p, int sw, int sh) {
 		// beyond 1.25 the panels around the player would leave the comfortable field of view; windows still grow
-		float size = Mathf.Min(Size, 1.25f), side = (LeftHanded ? -1f : 1f) * Mathf.Max(1, size), deg = 47f * size;
+		float size = Mathf.Min(Size, 1.25f), side = (LeftHanded ? -1f : 1f) * Mathf.Max(1, size), deg = BarDegrees * size;
 		var r = p.Px;
 		p.Anchor = UiAnchor.Hud;
 		switch (kind) {
@@ -213,13 +243,16 @@ public sealed class PanelLayout {
 			case RegionKind.Toolbar:
 				// a full-width bar keeps its layout; the group is centred
 				p.Ref = new Vector2(r.X + r.W * 0.5f, r.Bottom);
-				if (Diorama) Put(ref p, 0, -13, 1.2f, deg, sw); else Put(ref p, 0, -47, 0.75f, deg, sw); // below the body of an adjacent enemy
+				// Fixed in the view, in both views, with the inventory right over it.
+				p.Locked = true;
+				Put(ref p, 0, BarPitch, BarDistance, deg, sw);
 				p.SeeThrough = true;
 				return true;
 			case RegionKind.Log:
 				// grows upwards from a fixed corner
 				p.Ref = new Vector2(r.X + (LeftHanded ? sw * 0.42f : 0), r.Bottom);
-				if (Diorama) Put(ref p, -42 * side, -9, 1.2f, deg * LogScale, sw); else Put(ref p, -42 * side, -27, 0.9f, deg * LogScale, sw);
+				p.Locked = true; // in the view, like the bag; clear of it also where its text begins further in
+				Put(ref p, -LogYaw * side, LeftHanded ? -15.5f : -19.5f, 0.9f, deg * LogScale, sw);
 				p.Passive = true;
 				return true;
 			case RegionKind.Menu:
@@ -243,18 +276,15 @@ public sealed class PanelLayout {
 				p.SeeThrough = true;
 				return true;
 			case RegionKind.InventoryPane:
-				p.Ref = new Vector2(r.X + r.W * 0.5f, r.Y + r.H * 0.5f);
-				// open most of the time in the full interface: down at the side, where the hand is and the view stays free
-				// It is large, so it does not grow with the setting: it would leave the field of view.
-				float where = LeftHanded ? -45.5f : 45.5f;
-				// asked for an item: nothing but this pane says so, thus it comes before the player, with letters as large as in
-				// a window. It just fits between the log of the left-handed, the toolbar and, over the table, the toast.
-				if (Choosing) { if (Diorama) Put(ref p, 0, -1.3f, 1.1f, 66, sw); else Put(ref p, 0, -9, 0.85f, 72, sw); return true; }
-				if (Diorama) Put(ref p, where, -20, 1.1f, 41, sw); else Put(ref p, where, -27, 0.85f, 41, sw);
+				// Right over the hot bar, whose button puts it away, and just as wide.
+				p.Ref = new Vector2(r.X + r.W * 0.5f, r.Bottom);
+				p.Locked = true;
+				Put(ref p, 0, BarPitch + barUp + PaneGap, BarDistance, deg, sw);
+				if (barWide > 0) p.Mpp = barWide / r.W;
 				return true;
 			case RegionKind.Toast:
 				p.Ref = new Vector2(r.X + r.W * 0.5f, r.Bottom);
-				Put(ref p, 0, Diorama ? 6 : -35, Diorama ? 1.2f : 0.85f, deg, sw);
+				Put(ref p, 0, Diorama ? 6 : -4, 1.2f, deg, sw); // over the inventory and the direction icons
 				return true;
 			case RegionKind.Banner:
 				p.Ref = new Vector2(r.X + r.W * 0.5f, r.Y + r.H * 0.5f);

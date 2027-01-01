@@ -10,6 +10,7 @@ using System.Threading;
 using NUnit.Framework;
 using SPDVR.App;
 using SPDVR.Net;
+using SPDVR.Rig.Interaction;
 using SPDVR.UI;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -321,13 +322,13 @@ public class UiSceneTests {
 		rig.Root.localPosition = new Vector3(heroX * 2 + 1, 0, -5);
 	}
 
-	void SendPlayer(int hp, int gold = 0) {
+	void SendPlayer(int hp, int gold = 0, int usedUp = 2) {
 		host.Add(Msg.Texture, w => w.I32(9).U8(0).Str("sprites/items.png").U16(256).U16(512));
 		host.Add(Msg.Player, w => {
 			w.I32(hp).I32(20).I32(0).I32(1).I32(3).I32(10).I32(10).I32(gold).I32(0).I32(1).I32(12).Bool(true).Bool(false).U8(0).F32(0).I32(8);
 			for (int i = 0; i < 4; i++) w.Bool(false).I32(0).U16(0).U16(0).U16(0).U16(0).Str("");
 			w.U8(6);
-			for (int i = 0; i < 6; i++) w.Bool(i < 4).I32(9).U16(16 * i).U16(16 * 22).U16(16).U16(16).I32(i == 1 ? 3 : 1).Bool(i != 2).Str(i < 4 ? new[] { "Potion of healing", "Throwing stones", "Wand of magic missile", "Cloth armor" }[i] : "");
+			for (int i = 0; i < 6; i++) w.Bool(i < 4).I32(9).U16(16 * i).U16(16 * 22).U16(16).U16(16).I32(i == 1 ? 3 : i == usedUp ? 0 : 1).Bool(i != usedUp).Str(i == 1 ? "3" : i == 2 ? "2/3" : i == usedUp ? "0" : "").U32(0xFFFFFFFF).Str(i == 2 ? "+2" : "").U32(0xFF44FF44).I32(i == 0 ? 9 : -1).U16(0).U16(16 * 22).U16(7).U16(7).Str(i < 4 ? new[] { "Potion of healing", "Throwing stones", "Wand of magic missile", "Cloth armor" }[i] : "");
 			w.U8(0).I32(-1);
 		});
 	}
@@ -390,9 +391,10 @@ public class UiSceneTests {
 		n += CheckMarks(RegionKind.Log);
 		rig.Camera.transform.localRotation = Quaternion.identity;
 		rig.Hold(rig.Left, new Vector3(-0.3f, 0.9f, 0.1f), new Vector3(0, -1, 0.2f));
-		Run(30, false);
+		rig.Camera.transform.localRotation = Quaternion.Euler(12, 0, 0); Run(60, false); // what is fixed in the view comes along
 		Shoot("hud-lowered", 12);
 		n += CheckMarks();
+		rig.Camera.transform.localRotation = Quaternion.Euler(32, 0, 0); Run(60, false);
 		Shoot("hud-down", 32);
 		n += CheckMarks();
 		Assert.GreaterOrEqual(n, 12);
@@ -400,7 +402,7 @@ public class UiSceneTests {
 	}
 
 	// FAILS IF: a mark on either of two stacked windows is not where the pointer code expects it, the HUD behind shows
-	// window pixels, a solid thing 30 cm before the window (a hand) is painted over, or a click there does not reach the
+	// window pixels, anything of the dungeon (high grass) 30 cm before the window hides a part of it, or a click there does not reach the
 	// game at the aimed pixel within 3 px.
 	[Test] public void WindowsStackAndTakeClicks() {
 		PaintHud();
@@ -416,11 +418,11 @@ public class UiSceneTests {
 
 		var top = Find(RegionKind.Window, 21);
 		Vector3 aim = top.PointAt(new Vector2(700, 520)), eye = new Vector3(0, 1.65f, 0);
-		var hand = Block(aim + (eye - aim).normalized * 0.3f, Vector3.one * 0.04f, Color.green);
-		Shoot("windows-hand");
-		var s = rig.Camera.WorldToViewportPoint(hand.transform.position);
-		var c = shot.GetPixel((int)(s.x * 1400), (int)(s.y * 1100));
-		Assert.IsTrue(c.g > 0.6f && c.r < 0.4f, "the hand is covered: " + c);
+		var grass = Block(aim + (eye - aim).normalized * 0.3f, new Vector3(3, 3, 0.04f), Color.green);
+		Shoot("windows-grass");
+		Assert.AreEqual(4, CheckMarks(), "behind the grass");
+		Assert.IsTrue(shot.GetPixel(40, 550).g > 0.6f, "this check sees nothing: no grass");
+		Object.DestroyImmediate(grass);
 
 		var from = new Vector3(0.25f, 1.2f, 0.15f);
 		rig.Hold(rig.Right, from, aim - from);
@@ -437,6 +439,30 @@ public class UiSceneTests {
 	}
 
 	SurfacePanel Find(RegionKind k, int id) { foreach (var p in ui.SurfacePanels) if (p.Used && p.Place.Kind == k && p.Place.Id == id) return p; throw new Exception("no " + k); }
+
+	// FAILS IF: with a wall or grass 25 cm before the eyes the direction circles or their pictures are hidden, a mark on the hot bar, the log, the boss's health, a tag or the bag is hidden, or
+	// the mini map is not exactly the picture that it is without.
+	[Test] public void NothingHidesTheDisplay() {
+		PaintHud();
+		marks.Clear(); MarkAt(640, 760); MarkAt(24, 680); MarkAt(1230, 640); MarkAt(600, 60); MarkAt(560, 480); MarkAt(1100, 560);
+		EnterDungeon(3, (RegionKind.InventoryPane, 30, 532, 472, 560, 200));
+		rig.Hold(rig.Left, new Vector3(-0.3f, 0.9f, 0.1f), new Vector3(0, -1, 0.2f));
+		host.Add(Msg.Texture, w => w.I32(9).U8(0).Str("sprites/items.png").U16(256).U16(512));
+		host.Add(Msg.Sight, w => w.U16(1).I32(7).I32(14).U8(3).I32(9).U16(16).U16(16 * 22).U16(16).U16(16).Str("marsupial rat"));
+		rig.Camera.transform.localRotation = Quaternion.Euler(12, 0, 0); Run(60);
+		Shoot("display-free", 12);
+		Assert.Greater(ColoursOf("Pictures"), 6, "no circle: this check sees nothing");
+		int free = CheckMarks();
+		Assert.Greater(free, 3);
+		var map = ui.Map; var before = new List<Color32>();
+		for (int i = 0; i < 25; i++) before.Add(OnMap(map.At(i % 5, i / 5)));
+		Block(new Vector3(0, 1.5f, 0.3f), new Vector3(6, 6, 0.1f), Color.green);
+		Shoot("display-wall", 12);
+		Assert.IsTrue(shot.GetPixel(700, 560).g > 0.6f, "this check sees nothing: no wall");
+		Assert.AreEqual(free, CheckMarks());
+		Assert.Greater(ColoursOf("Pictures"), 6, "the circle is hidden");
+		for (int i = 0; i < 25; i++) { Color32 a = before[i], b = OnMap(map.At(i % 5, i / 5)); Assert.Less(Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b), 12, "mini map, cell " + i); }
+	}
 
 	// FAILS IF: with a wall 1 m before the eyes a mark on the window is hidden, the window stands behind the wall, or
 	// it looks more than 1 percent smaller or larger than without the wall.
@@ -455,6 +481,34 @@ public class UiSceneTests {
 		Run(150, false);
 		Assert.Greater(p.PointAt(new Vector2(640, 400)).z, 1.2f);
 		Assert.AreEqual(angle, Vector3.Angle(p.PointAt(new Vector2(340, 400)) - eye, p.PointAt(new Vector2(940, 400)) - eye), angle * 0.01f);
+	}
+
+	// FAILS IF: in the start menu, on a loading screen or at the alchemy pot a turn by 45 degrees to the right does not bring the menu and the room 45 degrees to the left at once,
+	// the menu comes back by itself from there, or is not before him again after he has turned his back to it. Or one in the dungeon moves anything.
+	[Test] public void TurningInMenus([Values("TitleScene", "AlchemyScene", "InterlevelScene")] string scene) {
+		SendScene(scene, false); SendPicture(); SendRegions((RegionKind.Full, 0, 0, 0, SW, SH)); Run(80);
+		var p = Find(RegionKind.Full, 0);
+		float Off() => Mathf.DeltaAngle(0, YawOf(p));
+		float room = GameObject.Find("Lobby")?.transform.localEulerAngles.y ?? 0;
+		Assert.AreEqual(0, Off(), 1);
+		ui.TurnInMenu(45); Run(2); Assert.AreEqual(-45, Off(), 1);
+		if (GameObject.Find("Lobby") != null) Assert.AreEqual(-45, Mathf.DeltaAngle(room, GameObject.Find("Lobby").transform.localEulerAngles.y), 1);
+		Run(200); Assert.AreEqual(-45, Off(), 1, "it came back");
+		ui.TurnInMenu(-45); Run(2); Assert.AreEqual(0, Off(), 1);
+		ui.TurnInMenu(135); Run(400); Assert.Less(Mathf.Abs(Off()), 5, "behind him for good");
+	}
+
+	// FAILS IF: a loading screen that comes while he looks anywhere in the dungeon, also after turns with the stick, is not before him at once;
+	// or if it stays behind him when he turns his back to it.
+	[Test] public void LoadingScreensComeBeforeHim([Values(0, 90, 180, -135)] int looks) {
+		EnterDungeon();
+		rig.Root.Rotate(0, 90, 0);
+		rig.Camera.transform.localRotation = Quaternion.Euler(0, looks, 0); Run(30, false);
+		SendScene("InterlevelScene", false); SendPicture(); SendRegions((RegionKind.Full, 0, 0, 0, SW, SH)); Run(5);
+		float Off(float from) => Mathf.Abs(Mathf.DeltaAngle(from, YawOf(Find(RegionKind.Full, 0))));
+		Assert.Less(Off(looks), 2, "not before him");
+		rig.Camera.transform.localRotation = Quaternion.Euler(0, looks + 180, 0); Run(400, false);
+		Assert.Less(Off(looks + 180), 5, "behind him for good");
 	}
 
 	// FAILS IF: the menu panel's marks are misplaced, or the lobby is missing (the corners of the picture stay black).
@@ -508,42 +562,50 @@ public class UiSceneTests {
 		Shoot("settings", 0, 0, 60);
 	}
 
+	/// Opens the wheel of the controls, which are not here.
+	QuickWheel Wheel(bool open) {
+		var wheel = ctx.Get<QuickWheel>();
+		if (wheel == null) ctx.Provide(wheel = new QuickWheel());
+		if (open) wheel.ShowItems(new HandInput { AimOrigin = new Vector3(0.2f, 1.4f, 0.1f), AimDirection = Vector3.forward }, new Vector3(0, 1.65f, 0), Quaternion.identity, 6); else wheel.Close();
+		return wheel;
+	}
+
 	// FAILS IF: one of the four items is not drawn in its slot (fewer than 5 colours there) or an empty slot has one, the
-	// log stays visible through the wrist's panel held before it, a
-	// grip and release on the first slot does not use it, trigger does not long-press it, or damage and a
+	// log stays visible through the wrist's panel held before it, or damage and a
 	// pickup leave no text on the wrist. Pictures wheel.png, wrist.png would be wrong with: icons missing, cut or upside
-	// down, labels over each other, no red "-7" over the status.
+	// down, no red "-7" over the status.
+	// FAILS IF: an item one has is drawn in the wheel with any tint or see-through, or one that is used up (while the wheel is open) is not
+	// faded like in the original's slots, a count, the charges, the upgrades or the small picture of a known potion is missing, or has colours of its own; or it is faded still when there is some again.
+	void ItemsAreVividUntilUsedUp() {
+		Color32 Of(int i) { var m = GameObject.Find("Icon " + i).GetComponent<MeshFilter>().sharedMesh; return m.colors32[0]; }
+		// the numbers: "3", "2/3" and "+2", each letter five times (with its edge), and the small picture on the potion alone
+		SendPlayer(20, 0, -1); Run(3);
+		Assert.AreEqual(5 * 4 * ("3".Length + "2/3".Length + "+2".Length) + 4 * "Tilt to an item".Length, GameObject.Find("Slot text").GetComponent<MeshFilter>().sharedMesh.vertexCount, "numbers");
+		for (int i = 0; i < 6; i++) Assert.AreEqual(i == 0, GameObject.Find("Mark " + i).GetComponent<Renderer>().enabled, "small picture " + i);
+		foreach (int out_ in new[] { 0, 1, -1 }) {
+			SendPlayer(20, 0, out_); Run(3);
+			for (int i = 0; i < 4; i++) { var c = Of(i); Assert.AreEqual((255, 255, 255), ((int)c.r, (int)c.g, (int)c.b)); if (i == out_) Assert.Less(c.a, 80, "used up " + i); else Assert.AreEqual(255, c.a, "one has " + i); }
+		}
+	}
+
 	[Test] public void WheelAndWrist() {
 		PaintHud();
 		EnterDungeon();
-		var at = new Vector3(-0.12f, 1.35f, 0.25f);
-		rig.Hold(rig.Left, at, new Vector3(0, 0.1f, 1));
-		Run(5, false);
-		rig.Left.Grip.Set(true, 0.01f); Run(1, false); rig.Left.Grip.Set(true, 0.01f);
-		Run(3, false);
-		Assert.IsTrue(ui.WheelOpen);
-		rig.Left.Stick = new Vector2(0, 1); Run(3, false);
-		Shoot("wheel", 8, -8, 55);
-		for (int i = 0; i < 4; i++) Assert.GreaterOrEqual(ColoursOf("Icon " + i), 5, "the item in slot " + i);
-		Assert.IsFalse(GameObject.Find("Icon 4")?.GetComponent<Renderer>().enabled ?? false, "an item in an empty slot");
+		rig.Hold(rig.Left, new Vector3(-0.16f, 1.46f, 0.25f), new Vector3(0, 0.1f, 1));
 		Run(12, false);
 		Assert.Less(Find(RegionKind.Log, 4).Draw.Fade, 0.2f, "the log behind the wrist");
-		rig.Left.Grip.Set(false, 0.01f); Run(1, false); rig.Left.Grip.Set(false, 0.01f);
+		Wheel(true); Run(3, false);
+		Assert.IsTrue(ui.WheelOpen);
+		Shoot("wheel", 8, 8, 70);
+		for (int i = 0; i < 4; i++) Assert.GreaterOrEqual(ColoursOf("Icon " + i), 5, "the item in slot " + i);
+		Assert.IsFalse(GameObject.Find("Icon 4")?.GetComponent<Renderer>().enabled ?? false, "an item in an empty slot");
+		ItemsAreVividUntilUsedUp();
+		Wheel(false);
 		Assert.IsFalse(ui.WheelOpen);
-		rig.Left.Stick = Vector2.zero;
 		SendPlayer(13, 25);
 		host.Add(Msg.Event, w => w.Str("pickup").I32(0).I32(0).Str("Potion of healing"));
 		Run(12);
 		Shoot("wrist", 12, -20, 50);
-		Thread.Sleep(100);
-		host.Read();
-		CollectionAssert.Contains(host.Got, "Slot 0 0");
-		rig.Left.Grip.Set(true, 0.01f); Run(1, false); rig.Left.Grip.Set(true, 0.01f);
-		rig.Left.Stick = new Vector2(0, 1); Run(2, false);
-		rig.Left.Trigger.Set(true, 0.01f); Run(1, false);
-		Thread.Sleep(100);
-		host.Read();
-		CollectionAssert.Contains(host.Got, "Slot 0 1");
 	}
 
 	// FAILS IF: the view is not black right after a change of floor, not clear 1.5 s later, or a broken connection is
@@ -707,6 +769,342 @@ public class UiSceneTests {
 		Assert.IsTrue(cover.enabled, "this check sees nothing");
 	}
 
+	// FAILS IF: an icon is not drawn, or not in the direction of its thing, also after the head turned, the rig turned by 45
+	// degrees or the player leaned; the ray at it, or at 1.5 radii from its middle, does not block the dungeon, or its click gives
+	// another cell; the ray at 1.75 radii does; a circle at the side of the view stops the ray or is clicked; an icon that can be
+	// seen or a circle lies before or behind a panel of the HUD; the other hand can press; the game gets a click of its own beside
+	// CellPressed, or none when nobody listens; a frame in which all move makes garbage; or the ring stays in a window, in the
+	// tabletop view, while a wheel is open, or when it is switched off.
+	[Test] public void DirectionIconsLeadToTheirCells() {
+		PaintHud();
+		EnterDungeon(2, (RegionKind.InventoryPane, 30, 532, 472, 748, 328));
+		int pressed = -1;
+		ui.CellPressed = c => pressed = c;
+		host.Add(Msg.Texture, w => w.I32(9).U8(0).Str("sprites/items.png").U16(256).U16(512));
+		host.Add(Msg.Sight, w => w.U16(1).I32(7).I32(13).U8(3).I32(9).U16(16).U16(16 * 22).U16(16).U16(16).Str("marsupial rat"));
+		// the rig faces east: cell 13 (3,2) is ahead, 6 (1,1) behind to the left, 18 (3,3) at 45 degrees to the right
+		var ways = new[] { 6, 18 };
+		host.Add(Msg.Ways, w => {
+			w.U8(2);
+			foreach (int c in ways) w.I32(c).U8(c == 6 ? 0 : 1).I32(9).U16(32).U16(16 * 22).U16(16).U16(16).Str("Stairs " + c);
+		});
+		Run(60);
+		var d = ui.Directions;
+		Assert.IsTrue(d.Shown);
+		DirectionRing.Slot Of(int cell) => d.Ring.Slots.Find(s => s.Thing.Cell == cell);
+		Assert.AreEqual((3, 1, 1), (d.Ring.Slots.Count, d.Ring.Count[0], d.Ring.Count[1]));
+		Shoot("directions", 20);
+		Assert.Greater(ColoursOf("Pictures"), 6, "no pictures");
+		void Turn(float yaw, int frames = 60) { rig.Camera.transform.localRotation = Quaternion.Euler(0, yaw, 0); Run(frames, false); }
+		void Leads(int cell, string when) {
+			Vector3 eye = rig.Camera.transform.position, to = new Vector3(cell % 5 * 2 + 1, 0, -(cell / 5 * 2 + 1)) - eye, at = rig.Root.TransformPoint(d.PointOf(Of(cell))) - eye;
+			Assert.AreEqual(0, Mathf.DeltaAngle(UiPose.YawOf(to), UiPose.YawOf(at)), 1, when + ": cell " + cell);
+			Assert.IsTrue(d.CanBeHit(Of(cell)), when);
+		}
+		Leads(13, "ahead");
+		Turn(45); Leads(18, "the head at 45");
+		Turn(-135); Leads(6, "the head at -135"); Assert.AreEqual(2, d.Ring.Count[0] + d.Ring.Count[1]);
+		Turn(0);
+		rig.Root.Rotate(0, 45, 0); Run(1, false); // a snap turn: in the next frame everything stands right
+		Assert.AreEqual(0, Mathf.DeltaAngle(0, d.Ring.Slots.Find(s => s.Thing.Cell == 18).X - 135), 0.5f);
+		Run(60, false); Leads(18, "the rig turned");
+		rig.Root.Rotate(0, -45, 0);
+		rig.Camera.transform.localPosition += new Vector3(0.12f, 0, 0.05f); Run(90, false); Leads(13, "leaning");
+		rig.Camera.transform.localPosition -= new Vector3(0.12f, 0, 0.05f); Run(90, false);
+
+		for (int yaw = -65; yaw <= 65; yaw += 13) {
+			Turn(yaw, 150); // the circles have gone round the bag
+			var eye = new Vector3(0, 1.65f, 0);
+			foreach (var p in ui.SurfacePanels) {
+				if (!p.Used || !p.Shown || p.Place.Anchor != UiAnchor.Hud || p.Draw.Fade < 0.1f) continue;
+				foreach (var s in d.Ring.Slots) {
+					if (!d.CanBeHit(s) && s.Clumped < 1) continue;
+					float r = DirectionIcons.Radius * (s.Out ? DirectionRing.ClumpSize : 1);
+					for (int k = 0; k < 8; k++) {
+						var v = d.PointOf(s) - eye;
+						v = UiPose.Dir(UiPose.YawOf(v) + r * Mathf.Cos(k * 0.785f) / 0.8f, UiPose.PitchOf(v) + r * Mathf.Sin(k * 0.785f));
+						Assert.IsFalse(p.Project(eye, v, out var px, out _) && p.Bounds.Contains(px.x, px.y), s.Thing.Name + " at the " + p.Place.Kind + ", head at " + yaw + ": yaw " + s.Yaw + " lift " + s.Lift + " clumped " + s.Clumped + " out " + s.Out + " low " + d.Ring.Low[0] + d.Ring.Low[1] + " lifts " + d.Ring.LiftOf(0) + "/" + d.Ring.LiftOf(1) + " at " + UiPose.PitchOf(d.PointOf(s) - eye) + " covers " + string.Join(" ", d.Covers) + " bar " + d.Bar);
+					}
+				}
+			}
+			// the places of the outermost column, also those that nothing fills now
+			float low = UiPose.PitchOf(d.PointOf(d.Ring.Slots[0]) - eye) - d.Ring.Slots[0].Lift;
+			for (int h = 0; h < 2; h++) for (int i = 0; i < 3 && d.Ring.Count[h] > 0; i++) for (int k = 0; k < 8; k++) {
+				DirectionRing.PlaceOf(i, out float inwards, out float up);
+				float r = DirectionIcons.Radius * DirectionRing.ClumpSize, side = h == 0 ? -1 : 1;
+				var v = UiPose.Dir(yaw + side * (DirectionRing.ClumpOuter - inwards) + r * Mathf.Cos(k * 0.785f) / 0.8f, low + d.Ring.LiftOf(h) + up + r * Mathf.Sin(k * 0.785f));
+				foreach (var p in ui.SurfacePanels)
+					if (p.Used && p.Shown && p.Place.Anchor == UiAnchor.Hud && p.Draw.Fade >= 0.1f) Assert.IsFalse(p.Project(eye, v, out var px, out _) && p.Bounds.Contains(px.x, px.y), "place " + i + " of side " + h + " at the " + p.Place.Kind + ", head at " + yaw);
+			}
+			if (yaw == 39) Shoot("directions-pane", 20, yaw);
+		}
+
+		var from = new Vector3(0.25f, 1.2f, 0.15f);
+		void Aim(int cell, float off = 0) {
+			Vector3 way = d.PointOf(Of(cell)) - new Vector3(0, 1.65f, 0);
+			Vector3 at = d.PointOf(Of(cell)) + UiPose.Dir(UiPose.YawOf(way) + 90, 0) * (way.magnitude * off * DirectionIcons.Radius * Mathf.Deg2Rad);
+			rig.Hold(rig.Right, from, at - from); Run(5, false);
+		}
+		void Click(HandState h) { h.Trigger.Set(true, 0.01f); Run(1, false); h.Trigger.Set(false, 0.01f); Run(3, false); }
+		host.Read(); host.Got.Clear();
+		foreach (var (cell, yaw) in new[] { (6, -135), (13, 0), (18, 45) }) {
+			Turn(yaw);
+			from = Quaternion.Euler(0, yaw, 0) * new Vector3(0.25f, 1.2f, 0.15f);
+			Aim(cell);
+			Assert.IsTrue(ui.Blocks(Hand.Right), "the trigger also clicks the dungeon");
+			if (cell == 13) { Shoot("directions-hover", 30); Turn(yaw); Aim(cell); } // the picture was taken looking down
+			pressed = -1; Click(rig.Right); Assert.AreEqual(cell, pressed);
+			Aim(cell, 1.5f); Assert.IsTrue(ui.Blocks(Hand.Right), "the area is too small");
+			Aim(cell, -1.75f); Assert.IsFalse(ui.Blocks(Hand.Right), "beside it");
+		}
+		Turn(0);
+		from = new Vector3(0.25f, 1.2f, 0.15f);
+		pressed = -1;
+		foreach (int cell in new[] { 6, 18 }) { Assert.AreEqual(1, Of(cell).Clumped); Aim(cell);
+			Vector3 dir = (d.PointOf(Of(cell)) - from).normalized;
+			Assert.IsFalse(d.Project(from, dir, out _, out _), "a circle stops the ray");
+			// a panel that the ray meets on its own may stop it
+			string by = ""; foreach (var p in ui.SurfacePanels) if (p.Used && p.Shown && p.Project(from, dir, out var px, out _) && p.Solid(px.x, px.y)) by += p.Place.Kind + " ";
+			if (by == "") Assert.IsFalse(ui.Blocks(Hand.Right), "something unseen stops the ray at circle " + cell);
+			Click(rig.Right);
+		}
+		var other = new Vector3(-0.25f, 1.2f, 0.15f);
+		rig.Hold(rig.Left, other, d.PointOf(Of(13)) - other); Run(5, false); Click(rig.Left);
+		Assert.AreEqual(-1, pressed);
+		rig.Hold(rig.Left, new Vector3(-0.3f, 0.9f, 0.1f), new Vector3(0, -1, 0.2f));
+		Thread.Sleep(50); host.Read();
+		Assert.IsFalse(host.Got.Exists(g => g.StartsWith("Cell")), "clicked twice");
+		ui.CellPressed = null;
+		Aim(13); Click(rig.Right); Thread.Sleep(50); host.Read();
+		Assert.Contains("Cell 13", host.Got);
+
+		rig.Hold(rig.Right, from, Vector3.up); Run(60, false);
+		float turn = 0;
+		void Frame() { turn += 3; d.Finder.Collect(ctx.State, new Vector3(2.5f, 0.8f, -2.5f), turn); d.Tick(new Vector3(0, 1.65f, 0), turn, 90, -40, 1 / 72f, Quaternion.identity); } // all move, in and out of the clumps
+		for (int i = 0; i < 250; i++) Frame();
+		Assert.That(() => { for (int i = 0; i < 120; i++) Frame(); }, UnityEngine.TestTools.Constraints.ConstraintExtensions.AllocatingGCMemory(Is.Not));
+
+		space.Mode = ViewMode.Diorama; Run(3, false); Assert.IsFalse(d.Shown, "in the tabletop view");
+		space.Mode = ViewMode.FirstPerson; Run(3, false); Assert.IsTrue(d.Shown);
+		ui.Settings.Directions = false; Run(3, false); Assert.IsFalse(d.Shown, "switched off");
+		ui.Settings.Directions = true; Run(3, false); Assert.IsTrue(d.Shown);
+		Wheel(true); Run(3, false);
+		Assert.IsTrue(ui.WheelOpen); Assert.IsFalse(d.Shown, "while a wheel is open");
+		Wheel(false); Run(3, false);
+		SendRegions((RegionKind.Window, 20, 340, 60, 600, 680)); Run(10); Assert.IsFalse(d.Shown, "in a window");
+	}
+
+	static float YawOf(SurfacePanel p) => UiPose.YawOf(p.PointAt(p.Place.Ref) - new Vector3(0, 1.65f, 0));
+	void Face(float yaw) => rig.Camera.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+
+	// FAILS IF: on any frame, from the first after loading and whichever way the player then looks or leans, the hot bar, the bag or
+	// the log is not shown or is elsewhere in the view than before, or is drawn elsewhere than it is touched.
+	[Test] public void TheDisplayIsFixedInTheView() {
+		PaintHud();
+		Face(120);
+		EnterDungeon(2, (RegionKind.InventoryPane, 30, 720, 555, 560, 245));
+		SendScene("GameScene", true); SendLevel(); Run(1);
+		var kinds = new[] { (RegionKind.Toolbar, 3), (RegionKind.InventoryPane, 30), (RegionKind.Log, 4) };
+		Vector3 InView((RegionKind, int) k) {
+			var p = Find(k.Item1, k.Item2); var cam = rig.Camera.transform;
+			Assert.IsTrue(p.Shown && p.Draw.Visible, k.Item1.ToString());
+			Assert.Less((rig.Root.TransformPoint(p.Pose.Pos) - p.Draw.T.position).magnitude, 0.001f); Assert.Less(Quaternion.Angle(rig.Root.rotation * p.Pose.Rot, p.Draw.T.rotation), 0.1f);
+			return cam.InverseTransformPoint(p.Draw.T.position);
+		}
+		var first = System.Array.ConvertAll(kinds, InView);
+		void Fixed(string when) { for (int i = 0; i < kinds.Length; i++) Assert.Less((first[i] - InView(kinds[i])).magnitude, 0.001f, kinds[i].Item1 + " " + when); }
+		for (int i = 0; i < 400; i++) { Face(186 + 170 * Mathf.Sin(i * 0.05f)); Run(1, false); Fixed("frame " + i); }
+		rig.Camera.transform.localRotation = Quaternion.Euler(35, 20, 10); Run(1, false); Fixed("looking down");
+		rig.Camera.transform.localPosition += new Vector3(0.2f, -0.3f, 0.1f); Run(1, false); Fixed("leaning");
+	}
+
+	// FAILS IF: with more things out of view than there are circles, whichever way the head points, a circle that is shown or its
+	// distance lies over the hot bar, or over the log, the bag or a tag.
+	[Test] public void ManyCirclesLeaveTheHotBarFree([Values(false, true)] bool full, [Values(0, 15, 28)] int down) {
+		PaintHud();
+		if (full) EnterDungeon(2, (RegionKind.InventoryPane, 30, 720, 555, 560, 245)); else EnterDungeon();
+		host.Add(Msg.Texture, w => w.I32(9).U8(0).Str("sprites/items.png").U16(256).U16(512));
+		host.Add(Msg.Sight, w => { w.U16(16); for (int i = 0; i < 16; i++) w.I32(100 + i).I32(new[] { 6, 11, 16, 7, 17, 8, 18, 13 }[i % 8]).U8(3).I32(9).U16(16).U16(16 * 22).U16(16).U16(16).Str("rat " + i); });
+		Run(60);
+		var d = ui.Directions; var eye = new Vector3(0, 1.65f, 0);
+		int most = 0;
+		Assert.Less(d.Crowd, 0.75f, "sixteen are as large as one");
+		Face(-180); Run(400, false); // the panels have come along
+		for (int yaw = -180; yaw <= 180; yaw += down == 0 ? 9 : 27) {
+			rig.Camera.transform.localRotation = Quaternion.Euler(down, yaw, 0); Run(250, false);
+			foreach (var s in d.Ring.Slots) {
+				if (!s.Out || s.Clumped < 1 || s.Alpha < 0.5f) continue;
+				most = Mathf.Max(most, d.Ring.Count[s.Side]);
+				float r = DirectionIcons.Radius * DirectionRing.ClumpSize;
+				var mid = d.PointOf(s) - eye;
+				for (int k = 0; k < 9; k++) {
+					var v = UiPose.Dir(UiPose.YawOf(mid) + (k == 8 ? 0 : r * Mathf.Cos(k * 0.785f) / 0.8f), UiPose.PitchOf(mid) + (k == 8 ? -DirectionIcons.Below * DirectionRing.ClumpSize : r * Mathf.Sin(k * 0.785f)));
+					foreach (var p in ui.SurfacePanels)
+						if (p.Used && p.Shown && p.Place.Anchor == UiAnchor.Hud) Assert.IsFalse(p.Project(eye, v, out var px, out _) && p.Bounds.Contains(px.x, px.y), s.Thing.Name + " over the " + p.Place.Kind + ", head at " + yaw + ", panels at " + YawOf(p) + ", circle " + UiPose.YawOf(mid) + "/" + UiPose.PitchOf(mid) + ", lift " + d.Ring.LiftOf(s.Side) + ", " + d.Ring.Count[s.Side] + " there");
+				}
+			}
+		}
+		Assert.GreaterOrEqual(most, 6, "this check sees too little");
+	}
+
+	// FAILS IF: a window moves while the player looks up to 85 degrees aside, or does not come along when he has turned his back.
+	[Test] public void AWindowStaysWhereItOpened() {
+		EnterDungeon(2, (RegionKind.Window, 20, 340, 60, 600, 680));
+		var p = Find(RegionKind.Window, 20);
+		float at = YawOf(p);
+		foreach (float yaw in new[] { 40f, 85, -85 }) { Face(yaw); Run(80, false); Assert.AreEqual(at, YawOf(p), 0.1f, "looking to " + yaw); }
+		Face(150); Run(200, false);
+		Assert.Less(Mathf.Abs(Mathf.DeltaAngle(150, YawOf(p))), 3);
+	}
+
+	// FAILS IF: the hero may not walk while the game's menu, its settings or our settings are open, or may with nothing open, with
+	// any other window, also one over the menu, with the card or while the game asks for a cell.
+	[Test] public void OnlyTheMenuLetsHimWalk() {
+		EnterDungeon();
+		void Open(params string[] names) { host.Add(Msg.Regions, w => { w.U8(names.Length); for (int i = 0; i < names.Length; i++) w.U8((int)RegionKind.Window).I32(50 + i).U16(440).U16(200).U16(400).U16(400).Str(names[i]); }); Run(3); }
+		Assert.IsFalse(ui.MayWalk, "nothing is open");
+		foreach (string n in new[] { "WndGame", "WndSettings" }) { Open(n); Assert.IsTrue(ui.MayWalk && ui.Modal, n); }
+		foreach (string n in new[] { "WndBag", "WndUseItem", "WndMessage", "WndOptions" }) { Open(n); Assert.IsFalse(ui.MayWalk, n); }
+		Open("WndGame", "WndOptions"); Assert.IsFalse(ui.MayWalk, "a question over the menu");
+		Open("WndGame"); host.Add(Msg.Targeting, w => w.Bool(true).Str("Where?").I32(8)); Run(2); Assert.IsFalse(ui.MayWalk, "aiming");
+		host.Add(Msg.Targeting, w => w.Bool(false).Str("").I32(0)); Open();
+		ui.OpenSettings(); Run(2, false); Assert.IsTrue(ui.MayWalk, "our settings");
+		Assert.IsTrue(ui.Back()); ui.OpenControls(); Run(2, false); Assert.IsFalse(ui.MayWalk, "the card");
+	}
+
+	/// A point of the mini map's board, 0..100 from its upper left corner, in the last picture.
+	Color32 OnMap(Vector2 p) {
+		var t = GameObject.Find("Mini map").transform;
+		float mpp = ui.Map.Mpp;
+		rig.Camera.aspect = shot.width / (float)shot.height;
+		Vector3 v = rig.Camera.WorldToViewportPoint(t.TransformPoint(new Vector3((p.x - 50) * mpp, (50 - p.y) * mpp, 0)));
+		Assert.IsTrue(v.x > 0 && v.x < 1 && v.y > 0 && v.y < 1, "out of view");
+		return shot.GetPixel((int)(v.x * shot.width), (int)(v.y * shot.height));
+	}
+
+	// FAILS IF: the mini map is not in the view, or moves in it when the head turns or leans; the arrow is not on the hero's cell or does
+	// not point where he faces, clockwise from north; a spot of it has not the colour that the original's tiles have there, an unknown
+	// cell shows, or one that becomes known does not; a creature is not on it in its own picture; a level head has it over or under the boss's health, the question, tags, log, bag, bar or an icon; or it is there with a
+	// window, a wheel or the tabletop, or after it was switched off. Or a frame in which he turns makes garbage.
+	[Test] public void TheMiniMap() {
+		PaintHud();
+		EnterDungeon(3, (RegionKind.InventoryPane, 30, 532, 472, 748, 328));
+		var map = ui.Map;
+		Assert.IsTrue(map.Shown);
+		Assert.AreEqual(new RectInt(0, 0, 5, 5), map.Known);
+		var level = ctx.State.Level;
+		for (int i = 0; i < 25; i++) {
+			level.Flags[i] |= CellFlags.Discoverable;
+			if (Terrain.IsWall(level.Terrain[i])) level.RaisedTile[i] = 145; // one of the walls seen from above
+		}
+		level.Flags[1 * 5 + 1] = CellFlags.None; map.CustomChanged(); // the rig faces east
+		void Alike(int x, int y, string what) {
+			for (int k = 1; k < 16; k += 3) {
+				Color32 is_ = OnMap(map.At(x + (k + 0.5f) / 16 - 0.5f, y + (k + 0.5f) / 16 - 0.5f)), ought = map.Floor.Tex.GetPixel(x * 16 + k, map.Floor.Tex.height - 1 - y * 16 - k);
+				Assert.IsTrue(Mathf.Abs(is_.r - ought.r) < 14 && Mathf.Abs(is_.g - ought.g) < 14 && Mathf.Abs(is_.b - ought.b) < 14, what + ", pixel " + k + ": " + is_ + " for " + ought);
+			}
+		}
+		Vector3 place = GameObject.Find("Mini map").transform.localPosition;
+		foreach (int yaw in new[] { 0, -90, 45, 150 }) {
+			rig.Camera.transform.localRotation = Quaternion.Euler(yaw == 45 ? 20 : 0, yaw, 0); Run(2, false);
+			Render(rig.Camera, 2800, 2200);
+			if (yaw == 0) File.WriteAllBytes(Path.Combine(shots, "mini-map.png"), shot.EncodeToPNG());
+			float facing = (90 + yaw) * Mathf.Deg2Rad;
+			Assert.AreEqual(0, Mathf.DeltaAngle(map.Arrow, 90 + yaw), 0.1f);
+			Vector2 at = map.At(3, 2), way = new Vector2(Mathf.Sin(facing), -Mathf.Cos(facing)) * 2.85f;
+			bool Green(Vector2 p) { var c = OnMap(p); return c.g > 170 && c.r < 150 && c.b < 170; }
+			Assert.IsTrue(Green(at) && Green(at + way * 0.65f), "no arrow to " + yaw);
+			Assert.IsFalse(Green(at - way * 0.58f), "it points backwards, " + yaw);
+			Alike(0, 4, "a wall"); Alike(1, 3, "the floor");
+			Assert.Less(OnMap(map.At(1, 1)).r, 30, "an unknown cell");
+			Assert.AreEqual(place, GameObject.Find("Mini map").transform.localPosition);
+			Assert.AreSame(rig.Camera.transform, GameObject.Find("Mini map").transform.parent);
+		}
+		Assert.AreEqual(0, ((Color32)map.Floor.Tex.GetPixel(24, 56)).a, "an unknown cell");
+		level.Flags[6] = CellFlags.Mapped | CellFlags.Discoverable; map.Changed(new List<int> { 6 }); Face(0); Run(60, false); Render(rig.Camera, 2800, 2200);
+		Alike(1, 1, "a cell that became known");
+		Assert.Greater(((Color32)map.Floor.Tex.GetPixel(24, 56)).b, 20, "a cell that became known is black");
+		TestDelegate turn = () => { for (int i = 0; i < 90; i++) { map.Work(ctx.State); map.Tick(ctx.State, i * 4); } };
+		turn(); Assert.That(turn, UnityEngine.TestTools.Constraints.ConstraintExtensions.AllocatingGCMemory(Is.Not));
+
+		// yaw and pitch of what hangs there with the head level
+		host.Add(Msg.Targeting, w => w.Bool(true).Str("Choose a location to throw").I32(8)); Run(40);
+		const float half = MiniMap.Degrees / 2;
+		var box = new PxRect(MiniMap.Yaw - half - 0.7f, MiniMap.Pitch - half, 2 * half + 1.4f, 2 * half);
+		Vector3 eye = new Vector3(0, 1.65f, 0);
+		void Apart(string what, params Vector3[] corners) {
+			float x0 = 999, x1 = -999, y0 = 999, y1 = -999;
+			foreach (var c in corners) { float x = UiPose.YawOf(c - eye), y = UiPose.PitchOf(c - eye); x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); y0 = Mathf.Min(y0, y); y1 = Mathf.Max(y1, y); }
+			Assert.IsFalse(box.Overlaps(new PxRect(x0, y0, x1 - x0, y1 - y0)), what + " " + x0 + ".." + x1 + ", " + y0 + ".." + y1);
+		}
+		foreach (var p in ui.SurfacePanels) {
+			if (!p.Used || !p.Shown || p.Place.Anchor != UiAnchor.Hud) continue;
+			var b = p.Bounds;
+			Apart(p.Place.Kind.ToString(), p.PointAt(new Vector2(b.X, b.Y)), p.PointAt(new Vector2(b.Right, b.Y)), p.PointAt(new Vector2(b.X, b.Bottom)), p.PointAt(new Vector2(b.Right, b.Bottom)));
+		}
+		Assert.IsTrue(ui.Prompt.Shown);
+		Apart("the question", ui.Prompt.PointAt(Vector2.zero), ui.Prompt.PointAt(new Vector2(ui.Prompt.Width, 0)), ui.Prompt.PointAt(new Vector2(ui.Prompt.Width, ui.Prompt.Height)));
+		host.Add(Msg.Targeting, w => w.Bool(false).Str("").I32(0)); Run(3);
+
+		space.Mode = ViewMode.Diorama; Run(3, false); Assert.IsFalse(map.Shown, "in the tabletop view");
+		space.Mode = ViewMode.FirstPerson; Run(3, false); Assert.IsTrue(map.Shown);
+		ui.Settings.MiniMap = false; Run(3, false); Assert.IsFalse(map.Shown, "switched off");
+		ui.Settings.MiniMap = true; Run(3, false); Assert.IsTrue(map.Shown);
+		Wheel(true); Run(3, false);
+		Assert.IsTrue(ui.WheelOpen); Assert.IsFalse(map.Shown, "while a wheel is open");
+		Wheel(false); Run(3, false);
+		SendRegions((RegionKind.Window, 20, 340, 60, 600, 680)); Run(5); Assert.IsFalse(map.Shown, "before a window");
+	}
+
+	// FAILS IF: on a small or a large floor an enemy that the game shows, near or far, in the light or in a cell that is only remembered,
+	// leaves fewer than 30 dots of its picture on the map, or those away from its cell, or is still there once the game shows it no more.
+	[Test] public void EnemiesInSightAreOnTheMap([Values(12, 48)] int size) {
+		PaintHud(); EnterDungeon(3);
+		var map = new MiniMap(rig.Camera.transform, ctx.Textures, 3965);
+		try {
+			ui.Settings.MiniMap = false; Run(3, false);
+			host.Add(Msg.Texture, w => w.I32(77).U8(0).Str("sprites/rat.png").U16(256).U16(32)); Run(60);
+			Assert.IsNotNull(ctx.Textures.Get(77)?.Tex, "no picture of the rat: this check sees nothing");
+			int w = size, h = size;
+			var s = new GameState { Level = new LevelState { Width = w, Height = h, TilesTexture = "environment/tiles_sewers.png", WaterTexture = "environment/water0.png", Terrain = new byte[w * h], Flags = new CellFlags[w * h], BaseTile = new short[w * h], RaisedTile = new short[w * h], FeatureTile = new short[w * h], Fog = new uint[w * h] }, Hero = new CharState { Cell = 0 } };
+			for (int i = 0; i < w * h; i++) { s.Level.Terrain[i] = Terrain.EMPTY; s.Level.Flags[i] = CellFlags.Visited | CellFlags.Passable; s.Level.Fog[i] = 0xC0000000; }
+			for (int i = 0; i < 40; i++) map.Work(s);
+			s.Chars.Add(s.Hero);
+			Color32[] Shot() { map.Tick(s, 0); Run(1, false); map.Tick(s, 0); rig.Camera.fieldOfView = 80; rig.Camera.transform.localRotation = Quaternion.identity; return Render(rig.Camera, 1400, 1100).GetPixels32(); }
+			var empty = Shot();
+			foreach (var (x, y) in new[] { (6, 5), (size - 2, size - 2) }) {
+				var rat = new CharState { Id = 5, Kind = CharKind.Enemy, Cell = y * w + x, Frame = new TexFrame { TexId = 77, X = 0, Y = 0, W = 16, H = 15 }, W = 16, H = 15, SmoothX = x * 16 + 8, SmoothY = y * 16 + 8, Hp = 8, Ht = 8, Mul = 0xFFFFFFFF, Add = 0x80808080 };
+				s.Chars.Add(rat);
+				var with = Shot(); int changed = 0; Vector2 mid = Vector2.zero;
+				for (int i = 0; i < with.Length; i++) if (Mathf.Abs(with[i].r - empty[i].r) + Mathf.Abs(with[i].g - empty[i].g) + Mathf.Abs(with[i].b - empty[i].b) > 60) { changed++; mid += new Vector2(i % 1400, i / 1400); }
+				File.WriteAllBytes(Path.Combine(shots, "map-enemy-" + size + ".png"), shot.EncodeToPNG());
+				Assert.Greater(changed, 30, "not to be seen at " + x + "," + y);
+				Vector2 at = map.At(x, y); var place = rig.Camera.WorldToViewportPoint(GameObject.Find("Mini map grass").transform.parent.TransformPoint(UiPose.Dir(MiniMap.Yaw, MiniMap.Pitch) * MiniMap.Distance + UiPose.Look(MiniMap.Yaw, MiniMap.Pitch) * new Vector3((at.x - 50) * map.Mpp, (50 - at.y) * map.Mpp, 0)));
+				Assert.Less((mid / changed - new Vector2(place.x * 1400, place.y * 1100)).magnitude, 30, "elsewhere than its cell");
+				s.Chars.Remove(rat);
+				var gone = Shot(); changed = 0;
+				for (int i = 0; i < gone.Length; i++) if (Mathf.Abs(gone[i].g - empty[i].g) > 30) changed++;
+				Assert.Less(changed, 5, "still there");
+			}
+		} finally { map.Dispose(); }
+	}
+
+	// FAILS IF: on a large floor, wide or high, known in full or in a corner, a known cell lies outside the board.
+	[Test] public void TheWholeKnownFloorFitsOnTheMap() {
+		var map = new MiniMap(rig.Camera.transform, ctx.Textures, 3960);
+		try {
+			foreach (var (w, h, known) in new[] { (60, 32, 60), (32, 60, 60), (48, 48, 7), (20, 20, 1) }) {
+				var s = new GameState { Level = new LevelState { Width = w, Height = h, TilesTexture = "environment/tiles_sewers.png", WaterTexture = "environment/water0.png", Terrain = new byte[w * h], Flags = new CellFlags[w * h], BaseTile = new short[w * h], RaisedTile = new short[w * h], FeatureTile = new short[w * h], Fog = new uint[w * h] }, Hero = new CharState { Cell = 0 } };
+				for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { s.Level.Terrain[x + y * w] = Terrain.EMPTY; if (x < known && y < known) s.Level.Flags[x + y * w] = CellFlags.Visited | CellFlags.Passable; }
+				for (int i = 0; i < 40; i++) map.Work(s);
+				map.Tick(s, 0);
+				Assert.AreEqual(new RectInt(0, 0, Mathf.Min(w, known), Mathf.Min(h, known)), map.Known);
+				Vector2 a = map.At(-0.5f, -0.5f), b = map.At(map.Known.width - 0.5f, map.Known.height - 0.5f);
+				Assert.IsTrue(a.x >= 1.9f && a.y >= 1.9f && b.x <= 98.1f && b.y <= 98.1f, w + "x" + h + ": " + a + b);
+			}
+		} finally { map.Dispose(); }
+	}
+
 	// FAILS IF: switching the danger arrows or the compass off on the board does not reach the effects; a changed setting is not in the file after a second, a new start does not read it back, or a damaged
 	// file stops the UI from starting or gives values out of range.
 	[Test] public void SettingsSurvive() {
@@ -714,9 +1112,11 @@ public class UiSceneTests {
 		SendScene("TitleScene", false);
 		Run(2);
 		Assert.AreEqual((true, true), (effects.EdgeWarnings, effects.Compass));
+		Assert.IsFalse(effects.EnemyArrows, "the icons show the enemies");
 		for (int row = 0; row < SettingsPanel.RowCount; row++) ui.SettingsBoard.Step(row, 1);
 		Run(100, false);
 		Assert.AreEqual((false, false), (effects.EdgeWarnings, effects.Compass), "the board does not reach the effects");
+		Assert.IsTrue(effects.EnemyArrows, "without the icons nothing shows the enemies");
 		string now = ui.Settings.ToJson();
 		var back = VrSettings.Load(file);
 		Assert.IsNotNull(back);

@@ -8,7 +8,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 1
 apk="$root/quest/unity/Builds/SPDVR.apk"; [ -f "$apk" ] || { echo "no $apk" >&2; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "not everything is committed" >&2; git status --short | head >&2; exit 1; }
 # What goes into the APK: everything but these. The same list is in quest-build.sh.
-in_apk=(. ':(exclude)quest/docs' ':(exclude)quest/tools' ':(exclude)quest/playtest' ':(exclude)quest/desktop-host' ':(exclude)quest/unity/Assets/SPDVR/Tests')
+in_apk=(. ':(exclude)README.md' ':(exclude)MODIFICATIONS.md' ':(exclude)quest/docs' ':(exclude)quest/tools' ':(exclude)quest/playtest' ':(exclude)quest/desktop-host' ':(exclude)quest/unity/Assets/SPDVR/Tests')
 refuse() { echo "refused: $*; build again with quest-build.sh" >&2; exit 1; }
 tmp="$(mktemp -d)" || exit 1; trap 'rm -rf "$tmp"' EXIT
 stamp="$(cat "$apk.txt" 2>/dev/null)" || refuse "the APK has no stamp ($apk.txt)"

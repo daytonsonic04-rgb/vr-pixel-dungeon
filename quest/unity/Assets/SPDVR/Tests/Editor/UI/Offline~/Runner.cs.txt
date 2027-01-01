@@ -6,10 +6,10 @@ using System.Reflection;
 static class Runner {
 	static int Main() {
 		int bad = 0, n = 0;
-		foreach (var m in typeof(SPDVR.Tests.UI.UiLogicTests).GetMethods().Where(m => m.GetCustomAttributes().Any(a => a.GetType().Name == "TestAttribute"))) {
+		foreach (var m in new[] { typeof(SPDVR.Tests.UI.UiLogicTests), typeof(SPDVR.Tests.UI.DirectionTests) }.SelectMany(t => t.GetMethods()).Where(m => m.GetCustomAttributes().Any(a => a.GetType().Name == "TestAttribute"))) {
 			n++;
 			try { m.Invoke(Activator.CreateInstance(m.DeclaringType), null); Console.WriteLine("pass " + m.Name); }
-			catch (TargetInvocationException e) { bad++; Console.WriteLine("FAIL " + m.Name + ": " + e.InnerException.Message + "\n" + e.InnerException.StackTrace.Split('\n').FirstOrDefault(l => l.Contains("UiLogicTests"))); }
+			catch (TargetInvocationException e) { bad++; Console.WriteLine("FAIL " + m.Name + ": " + e.InnerException.Message + "\n" + e.InnerException.StackTrace.Split('\n').FirstOrDefault(l => l.Contains("Tests"))); }
 		}
 		Console.WriteLine((n - bad) + " of " + n + " passed");
 		return bad == 0 && n > 0 ? 0 : 1;

@@ -47,8 +47,14 @@ public sealed class FxPlacer {
 	public static void Ground(CharState c, out float x, out float y) { x = c.SmoothX; y = c.SmoothY + c.H / 2 - 2 + c.Lift; }
 	/// Height of the surface of a cell, cells (ITerrain.StandHeight); null where all is flat.
 	public static System.Func<int, float> Stand;
+	/// How high above the floor the solid of a character is drawn now, cells: sentries and wards hover without flying, and not all that flies is equally
+	/// high. Jumps are in it. NaN: not drawn yet. The Actors area sets it; null when nobody knows it.
+	public static System.Func<CharState, float> Raised;
 	/// Height of the feet, cells.
-	public static float Lift(CharState c) => Under(c) + (c.Has(CharFlags.Flying) ? FlyingLift : 0) + c.Lift * Px;
+	public static float Lift(CharState c) {
+		float drawn = Raised != null ? Raised(c) : float.NaN;
+		return Under(c) + (float.IsNaN(drawn) ? (c.Has(CharFlags.Flying) ? FlyingLift : 0) + c.Lift * Px : drawn);
+	}
 	static float Under(CharState c) {
 		float h = Stand != null && c.Cell >= 0 ? Stand(c.Cell) : 0;
 		return h < 0 && c.Has(CharFlags.Flying) ? 0 : h;
@@ -61,6 +67,76 @@ public sealed class FxPlacer {
 	public static float Top(CharState c) {
 		float tall = Tall != null ? Tall(c) : -1;
 		return Lift(c) + (tall > 0 ? tall : c.H * Px);
+	}
+
+	/// The greatest t at which from + t * along leaves the solid of a character as it is drawn now, posed and turned; 0: the line does not meet
+	/// it. The Actors area sets it; null when nobody knows it.
+	public static System.Func<CharState, Vector3, Vector3, float> Through;
+
+	const float Clear = 0.03f;      // between the solid and what is drawn on it, cells
+	const float EyeRoom = 0.35f;    // nothing is brought nearer to the eyes than this
+	const float Settling = 0.25f;   // cells a second at which something sinks back to where the game has it
+
+	/// The 2D game draws its effects over the picture of a character; the solids are thicker than the spread of most of them and would swallow
+	/// them. What is in or behind the body, as seen by the player, comes out of it towards him at its own height; if something above it still
+	/// hides it, it also comes nearer along the line of sight, and so stays where he sees it. All else stays. half, wide: half its thickness and its width.
+	public Vector3 Outside(FxTrack t, Vector3 p, float half, float wide = 0) {
+		if (Through == null || t.Anchor != FxAnchor.Body) return p;
+		var c = Owner(t);
+		if (c != null && c == hero && View.FirstPerson) return p;
+		Vector3 to = View.Head - p;
+		float flat = Mathf.Sqrt(to.x * to.x + to.z * to.z);
+		if (flat > 0.05f) {
+			var d = new Vector3(to.x / flat, 0, to.z / flat);
+			float far = Leaves(c, p, d, wide);
+			if (far > 0) far += half + Clear;
+			// A flame that rises past the head does not jump back over the middle. PathLength and PathDir only mean something else for what flies.
+			if (t.PathLength > 0) far = Mathf.Max(far, t.PathLength - Mathf.Max(0, View.Time - t.PathDir.x) * Settling);
+			t.PathLength = far; t.PathDir.x = View.Time;
+			if (View.FirstPerson) far = Mathf.Min(far, Mathf.Max(0, flat - EyeRoom));
+			p += d * far;
+			to = View.Head - p;
+		}
+		float way = to.magnitude;
+		if (way < 0.05f) return p;
+		to /= way;
+		float over = Leaves(c, p, to, wide);
+		if (over <= 0) return p;
+		return p + to * Mathf.Clamp(over + half + Clear, 0, Mathf.Max(0, way - EyeRoom));
+	}
+
+	/// The hero's own words hang close before his eyes, but the snout of a big one that strikes reaches further still: then they come nearer yet.
+	public Vector3 BeforeAll(Vector3 p, float wide) {
+		Vector3 to = View.Head - p;
+		float way = to.magnitude, over = 0;
+		if (Through == null || way <= EyeRoom) return p;
+		to /= way;
+		for (int i = 0; i < chars.Count; i++) {
+			var c = chars[i];
+			if (c == hero) continue;
+			Ground(c, out float x, out float y);
+			x = x * Px - View.Head.x; y = -y * Px - View.Head.z;
+			if (x * x + y * y < 2.5f * 2.5f) over = Mathf.Max(over, Leaves(c, p, to, wide));
+		}
+		return over > 0 ? p + to * Mathf.Min(over + Clear, way - EyeRoom) : p;
+	}
+
+	/// Also for the sides of a wide picture that faces the viewer.
+	static float Leaves(CharState c, Vector3 p, Vector3 d, float wide) {
+		if (c == null) return 0;
+		float far = Through(c, p, d);
+		if (wide <= 0) return far;
+		float l = Mathf.Sqrt(d.x * d.x + d.z * d.z);
+		if (l < 1e-3f) return far;
+		var side = new Vector3(d.z, 0, -d.x) * (0.4f * wide / l);
+		return Mathf.Max(far, Mathf.Max(Through(c, p + side, d), Through(c, p - side, d)));
+	}
+
+	/// How large a ball round the middle of a character must be, at least, to be outside of its solid on the player's side: its radius.
+	public float Round(CharState c, Vector3 middle) {
+		Vector3 to = View.Head - middle;
+		float way = to.magnitude;
+		return Through == null || way < 0.05f ? 0 : Mathf.Min(Through(c, middle, to / way), Mathf.Max(0, way - EyeRoom));
 	}
 
 	/// Middle of a character's body in local space.
@@ -377,6 +453,18 @@ public sealed class FxPlacer {
 		if (t.Anchor != FxAnchor.Body || c == null) return Place(v, t);
 		Ground(c, out float gx, out float gy);
 		return new Vector3(gx * Px, BodyHeight(c, v.SmoothY), -gy * Px);
+	}
+
+	/// Where a bolt begins: usually the middle of who casts it, but the DM-100 shoots from its eye, 6 to 8 px above that (DM100Sprite.zap).
+	public Vector3 StartPoint(float x, float y) {
+		for (int i = 0; i < chars.Count; i++) {
+			var c = chars[i];
+			float up = c.Y - y;
+			if (c == hero || up < 4 || up > 10 || Mathf.Abs(c.X - x) > 2) continue;
+			var m = Middle(c);
+			return new Vector3(m.x, BodyHeight(c, y), m.z);
+		}
+		return EndPoint(x, y);
 	}
 
 	/// Endpoint of a beam or bolt: the middle of the character there, or a point at chest height over the cell.

@@ -18,6 +18,7 @@ public enum LifecycleOp : byte { Pause, Resume, Quit }
 
 /// Everything the client can tell the game. All methods are for the main thread, cheap, and do nothing while disconnected.
 public interface IGameInput {
+	/// button: 0 left, 1 right, 2 middle, 3 pointed at with the trigger (see InteractionController.Pointed).
 	void HandleCell(int cell, int button = 0);
 	void Pointer(PointerPhase phase, float x, float y, int pointer = 0, int button = 0);
 	void Scroll(float x, float y, float amount);
@@ -184,7 +185,11 @@ public sealed class BridgeClient : IGameInput, IDisposable {
 
 	void Ack(uint tick) { if (BeginSend(Msg.CAck)) { outgoing.U32(tick); EndSend(); } }
 
-	public void HandleCell(int cell, int button = 0) { if (BeginSend(Msg.CHandleCell)) { outgoing.I32(cell).U8(button); EndSend(); } }
+	/// The last cell that was clicked, and how many have been: a walk may begin with each.
+	public int ClickedCell { get; private set; } = -1;
+	public int Clicks { get; private set; }
+
+	public void HandleCell(int cell, int button = 0) { if (button != 1) { ClickedCell = cell; Clicks++; } if (BeginSend(Msg.CHandleCell)) { outgoing.I32(cell).U8(button); EndSend(); } }
 	public void Pointer(PointerPhase phase, float x, float y, int pointer = 0, int button = 0) {
 		if (BeginSend(Msg.CPointer)) { outgoing.U8((int)phase).U8(pointer).U8(button).F32(x).F32(y); EndSend(); }
 	}

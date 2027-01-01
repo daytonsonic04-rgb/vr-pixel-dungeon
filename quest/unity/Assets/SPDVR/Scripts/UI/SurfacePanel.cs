@@ -19,13 +19,14 @@ public sealed class SurfacePanel : UiPanel {
 
 	readonly SurfacePointer pointer;
 	readonly UiSurface surface;
+	readonly Transform home;
 	static readonly UiMesh mesh = new UiMesh();
 	static readonly List<PxRect> cells = new List<PxRect>(64);
 	static readonly List<PxRect> above = new List<PxRect>(8);
 	int covered;
 
 	public SurfacePanel(Transform parent, UiSurface surface, SurfacePointer pointer) {
-		this.surface = surface;
+		this.surface = surface; home = parent;
 		this.pointer = pointer;
 		Draw = new UiDrawable("Panel", parent, UiAssets.PanelMaterial(), 4000);
 	}
@@ -34,7 +35,7 @@ public sealed class SurfacePanel : UiPanel {
 	public void Set(in PanelPlacement p, List<PxRect> covers) {
 		int hash = 17;
 		above.Clear();
-		if (p.Anchor == UiAnchor.Window)
+		if (p.Anchor == UiAnchor.Window || p.Kind == RegionKind.Log)
 			for (int i = p.CoverFrom; i < covers.Count; i++) {
 				above.Add(covers[i]);
 				hash = hash * 31 + covers[i].X.GetHashCode(); hash = hash * 31 + covers[i].Y.GetHashCode();
@@ -61,10 +62,14 @@ public sealed class SurfacePanel : UiPanel {
 	}
 
 	/// scale: the share of its distance the panel keeps. It shrinks alike, so it looks the same from the head.
-	public void SetPose(in UiPose pose, float scale) {
+	/// camera: what it is drawn fixed to, at the pose onCamera; the headset moves that once more after everything was placed.
+	public void SetPose(in UiPose pose, float scale, Transform camera = null, UiPose onCamera = default) {
 		Pose = pose;
-		Draw.T.localPosition = pose.Pos;
-		Draw.T.localRotation = pose.Rot;
+		var to = camera != null ? camera : home;
+		if (Draw.T.parent != to) Draw.T.SetParent(to, false);
+		var drawn = camera != null ? onCamera : pose;
+		Draw.T.localPosition = drawn.Pos;
+		Draw.T.localRotation = drawn.Rot;
 		Draw.T.localScale = new Vector3(scale, scale, scale);
 		Sheet = new PixelSheet { Sheet = new SheetGeometry(Place.Radius * scale), Ref = Place.Ref, Mpp = Place.Mpp * scale };
 	}

@@ -45,6 +45,9 @@ public static class SpriteManifest {
 		}
 		foreach (var hero in new[] { "WARRIOR", "MAGE", "ROGUE", "HUNTRESS", "DUELIST", "CLERIC" })
 			Grid(list, seen, assets[hero], "HeroSprite", 12, 15, size(assets[hero]));
+		// sprites that live inside the class of an ability
+		Grid(list, seen, assets["SPIRIT_HAWK"], "HawkSprite", 15, 15, size(assets["SPIRIT_HAWK"]));
+		Grid(list, seen, assets["NINJA_LOG"], "NinjaLogSprite", 11, 12, size(assets["NINJA_LOG"]));
 		return list;
 	}
 

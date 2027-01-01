@@ -183,16 +183,15 @@ public class ActorLogicTests {
 		}
 	}
 
-	/// FAILS IF a creature other than the spirit hawk has bent wings; options that differ only in the wings count as equal; or, in any
+	/// FAILS IF a creature has bent wings; options that differ only in the wings count as equal; or, in any
 	/// frame of the hawk, bending does more than move the surface: a quad crosses a bend, a corner is not where the bend puts it (so
 	/// that a gap opens), or a triangle faces against its normals. Also FAILS IF a wing tip of frames 1 and 3 hangs as low as the feet.
-	[Test] public void OnlyTheHawkSpreadsItsWings() {
+	[Test] public void BentWingsStayWhole() {
 		var tex = new Texture2D(2, 2);
 		tex.LoadImage(File.ReadAllBytes(Path.Combine(AssetSource.RepoRoot, "core/src/main/assets/sprites/spirit_hawk.png")));
 		int tw = tex.width, th = tex.height; var all = tex.GetPixels32();
 		UnityEngine.Object.DestroyImmediate(tex);
 		foreach (var f in SpriteManifest.Chars(AssetSource.RepoRoot, p => (256, 256))) {
-			if (f.Texture.EndsWith("spirit_hawk.png")) continue;
 			var e = SpriteLooks.Char(SpriteLooks.Key(f.Texture), f.X, f.Y, f.W, f.H).Extrude;
 			Assert.AreEqual((0, 0, 0f, 0f), (e.WingLeft, e.WingRight, e.WingRise, e.WingSweep), f.Texture);
 		}
@@ -203,7 +202,8 @@ public class ActorLogicTests {
 				var c = all[(th - 1 - y) * tw + n * 15 + x]; int i = (y * 15 + x) * 4;
 				px[i] = c.r; px[i + 1] = c.g; px[i + 2] = c.b; px[i + 3] = c.a;
 			}
-			var o = SpriteLooks.Char("spirit_hawk", n * 15, 0, 15, 15).Extrude;
+			// the hawk has a 3D body now; this is how its picture was bent, and how any picture still can be
+			var o = new ExtrudeOptions { DepthScale = 1, MaxHalf = 9, Back = BackFill.All, WingLeft = n == 3 ? 6 : 5, WingRight = n == 3 ? 11 : 10, WingSweep = 0.5f, WingRise = n == 1 ? 0.7f : n == 3 ? 0.9f : -0.3f };
 			var level = o; level.WingRise = level.WingSweep = 0;
 			Assert.IsFalse(o.Equals(level), "the cache would mix them up");
 			bent.Build(px, 15, 15, n * 15, 0, tw, th, o); flat.Build(px, 15, 15, n * 15, 0, tw, th, level);

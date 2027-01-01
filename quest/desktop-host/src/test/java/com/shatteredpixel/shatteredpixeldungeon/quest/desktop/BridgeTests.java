@@ -42,6 +42,10 @@ public class BridgeTests {
 				case "ui": ui(); break;
 				case "text": text(); break;
 				case "hints": hints(); break;
+				case "sight": sight(); armour(); break;
+				case "wands": wands(); break;
+				case "ending": ending(); break;
+				case "turns": turns(); break;
 				case "connections": connections(); break;
 				case "slow": slow(); break;
 				case "load": load(); break;
@@ -84,7 +88,7 @@ public class BridgeTests {
 
 	private static final String[] CLASSES = { "WARRIOR", "MAGE", "ROGUE", "HUNTRESS", "DUELIST", "CLERIC" };
 
-	private static final int EMPTY = 1, WALL = 4, SECRET_DOOR = 16, SECRET_TRAP = 17;
+	private static final int EMPTY = 1, WALL = 4, SECRET_DOOR = 16, SECRET_TRAP = 17, HIGH_GRASS = 15, FURROWED_GRASS = 30;
 
 	// *** playing with each class ***
 
@@ -158,6 +162,7 @@ public class BridgeTests {
 				c.ready();
 
 				windows( c );
+				stepsInMenus( c );
 
 				//a fight
 				c.debug( "god on" );
@@ -206,6 +211,42 @@ public class BridgeTests {
 		return px;
 	}
 
+	/** the hero walks while the menu or the settings are open, and with no other window */
+	private static void stepsInMenus( Client c ) throws IOException {
+		World w = c.world;
+		for (String kind : new String[]{ "WndGame", "WndSettings", "WndHero", "aim" }) {
+			c.ready();
+			switch (kind) {
+				case "WndGame": c.tap( "back" ); break;
+				case "WndSettings": c.debug( "settings" ); break;
+				case "WndHero": c.tap( "hero_info" ); break;
+				default: c.tap( "examine" );
+			}
+			boolean aim = kind.equals( "aim" );
+			c.await( kind, 5, () -> aim ? w.targeting : w.topWindow() != null && w.topWindow().cls.equals( kind ) );
+			int from = w.cell, to = freeCellNextTo( w, from, true );
+			unless( to != -1, "no room for a step" );
+			c.step( to % w.w - from % w.w, to / w.w - from / w.w );
+			if (aim) {
+				c.await( "a step to end aiming", 5, () -> !w.targeting );
+				c.seconds( 0.5 );
+				unless( w.cell == from, "the step that ends aiming moved him" );
+				continue;
+			}
+			if (kind.equals( "WndHero" )) {
+				c.seconds( 0.7 );
+				unless( w.cell == from, "he walked behind " + kind );
+			} else {
+				c.await( "a step behind " + kind, 5, () -> w.cell == to );
+				c.seconds( 0.5 );
+				unless( w.cell == to, "one step behind " + kind + " became more" );
+			}
+			unless( w.topWindow() != null && w.topWindow().cls.equals( kind ), "a step closed " + kind );
+			c.closeWindows();
+		}
+		c.ready();
+	}
+
 	private static void windows( Client c ) throws IOException {
 		World w = c.world;
 		//the bag beside the game can be put away and brought back
@@ -252,7 +293,8 @@ public class BridgeTests {
 		return found;
 	}
 
-	private static final HashSet<Integer> wallTiles = new HashSet<>(), secretTiles = new HashSet<>();
+	private static int shadows;
+	private static final HashSet<Long> wallTiles = new HashSet<>(), secretTiles = new HashSet<>();
 	private static int secrets, hiddenTraps, hiddenMobs;
 
 	private static void compare( Client c, String when ) throws IOException {
@@ -283,7 +325,12 @@ public class BridgeTests {
 			unless( (w.vis[i] & 15) == v, at + "is seen as " + (w.vis[i] & 15) );
 			int told = t == SECRET_DOOR ? WALL : t == SECRET_TRAP ? EMPTY : t;
 			unless( w.terrain[i] == told, at + "is told as " + w.terrain[i] );
-			int tiles = (w.base[i] & 0xFFFF) << 16 | w.raised[i] & 0xFFFF;
+			//two layers in each, and no more than their pictures have
+			int raisedTerrain = (w.raised[i] & 0xFFFF) >> 9, occlusion = (w.feature[i] & 0xFFFF) >> 9;
+			unless( (w.raised[i] & 511) <= 256 && (w.feature[i] & 511) <= 256 && raisedTerrain <= 44 && occlusion < 80, at + "has tiles that do not exist: " + w.raised[i] + ", " + w.feature[i] );
+			unless( raisedTerrain > 0 == (t == HIGH_GRASS || t == FURROWED_GRASS), at + "has the raised terrain " + raisedTerrain );
+			if (occlusion > 0) shadows++;
+			long tiles = (w.base[i] & 0xFFFFL) << 32 | (w.raised[i] & 0xFFFFL) << 16 | occlusion;
 			if (t == WALL) wallTiles.add( tiles );
 			if (t == SECRET_DOOR) {
 				secrets++;
@@ -337,7 +384,7 @@ public class BridgeTests {
 			if (!Boolean.parseBoolean( m[2] )) hiddenTraps++;
 			Boolean x = traps.remove( pos );
 			unless( seen == (x != null) && (x == null || x == Boolean.parseBoolean( m[3] )), when + ": trap " + Arrays.toString( m ) + " is told as " + x );
-			if (!seen) unless( w.feature[pos] < 0 || w.feature[pos] >= 128 || w.known( pos ) && w.terrain[pos] != EMPTY, when + ": the tile gives a hidden trap away at " + pos );
+			if (!seen) unless( w.feature[pos] == -1 || (w.feature[pos] & 511) == 0 || (w.feature[pos] & 511) > 128 || w.known( pos ) && w.terrain[pos] != EMPTY, when + ": the tile gives a hidden trap away at " + pos );
 		}
 		unless( traps.isEmpty(), when + ": traps that do not exist: " + traps );
 		int plants = 0;
@@ -368,6 +415,7 @@ public class BridgeTests {
 			unless( hiddenMobs > 0, "there was no hidden mob to keep" );
 			unless( to - from < 5 || secrets > 0 && hiddenTraps > 0, "there was no secret to keep: " + secrets + " doors, " + hiddenTraps + " traps" );
 			secretTiles.removeAll( wallTiles );
+			unless( shadows > 0, "no wall throws a shadow" );
 			unless( secretTiles.isEmpty(), "secret doors show tiles that no wall has: " + secretTiles );
 			System.out.println( "  kept " + secrets + " secret doors, " + hiddenTraps + " hidden traps, " + hiddenMobs + " unseen mobs" );
 		}
@@ -432,6 +480,28 @@ public class BridgeTests {
 			for (World.Region r : w.regions) unless( r.x + r.w <= w.surfaceW && r.y + r.h <= w.surfaceH, "outside: " + r );
 
 			allInRegions( w );
+
+			//the original's own picture of the floor, after which everything is as before
+			quiet( c );
+			int[] before = w.surface.clone();
+			File map = new File( dir, "map.png" );
+			c.debug( "mappicture " + map );
+			java.awt.image.BufferedImage floor = ImageIO.read( map );
+			unless( floor.getWidth() == w.w * 16 && floor.getHeight() == w.h * 16, "the picture of the floor is " + floor.getWidth() + "x" + floor.getHeight() );
+			for (int i = 0; i < w.vis.length; i++) {
+				int light = 0;
+				for (int q = 0; q < 256; q++) if ((floor.getRGB( i % w.w * 16 + q % 16, i / w.w * 16 + q / 16 ) & 0xFFFFFF) != 0) light++;
+				//the fog is blurred, so what is next to known cells may show a little
+				boolean near = false;
+				for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+					int n = i + dx + dy * w.w;
+					if (n >= 0 && n < w.vis.length && w.known( n )) near = true;
+				}
+				if (!near) unless( light == 0, "the picture of the floor shows the unknown cell " + i );
+				if (plain( w, i ) || i == w.cell) unless( light > 128, "the picture of the floor does not show cell " + i );
+			}
+			c.seconds( 0.5 );
+			unless( Arrays.equals( before, w.surface ), "the interface is another one after the picture of the floor" );
 
 			//a badge flies in, scaled around its middle
 			c.debug( "badge MONSTERS_SLAIN_1" );
@@ -565,13 +635,36 @@ public class BridgeTests {
 				c.ticks( 6 );
 			}
 			unless( w.log.stream().noneMatch( l -> l.contains( "WASD" ) || l.contains( "%" ) ), "keys are named: " + w.log );
+			//the bar: the original hides it until the first book was read, and while it fades in
+			c.await( "the bar in a first game", 5, () -> w.region( 2 ) != null );
+			unless( w.region( 1 ) == null, "the introduction was over already" );
+			c.debug( "endintro" );
+			for (int i = 0; i < 240; i++) {
+				c.ticks( 1 );
+				unless( w.region( 2 ) != null, "the bar is gone " + i + " ticks after the introduction" );
+			}
+			unless( w.region( 1 ) != null, "the introduction did not end" );
 			host.checkOutput();
 		}
+	}
+
+	//FAILS IF: what the wheel of the quickslots gets to draw is not what the bar shows: the duelist's charges, the upgrades with their colour,
+	//the dew in the waterskin, how many there are, the small picture of a known potion and of no other
+	private static void slotsAreTold( Client c, World w ) throws Exception {
+		c.newGame( "DUELIST", "AAA-AAA-AAA" );
+		c.closeWindows();
+		c.debug( "slots" );
+		c.await( "the slots", 5, () -> w.slots[1].has && w.slots[1].level.equals( "+2" ) && w.slots[3].icon != -1 );
+		String told = "";
+		for (World.Slot s : w.slots) told += " [" + s.name + "|" + s.status + "|" + s.level + "|" + Integer.toHexString( s.levelColor ) + "|" + s.icon + "]";
+		unless( w.slots[0].status.matches( "[1-9]/[1-9]" ) && w.slots[1].levelColor == 0xFF44FF44 && w.slots[2].status.equals( "1/20" )
+				&& w.slots[3].status.equals( "3" ) && w.slots[4].status.isEmpty() && w.slots[4].icon == -1, "the slots:" + told );
 	}
 
 	private static void hints() throws Exception {
 		try (Host host = new Host( new File( dir, "data" ) ); Client c = host.connect()) {
 			World w = c.world;
+			slotsAreTold( c, w );
 			c.newGame( "HUNTRESS", "AAA-AAA-AAA" );
 			c.closeWindows();
 			c.debug( "god on" );
@@ -589,6 +682,15 @@ public class BridgeTests {
 			c.await( "the near rat to be in reach", 5, () -> w.attackable.contains( near.id ) );
 			c.seconds( 1 );
 			unless( w.attackable.size() == 1, "in reach: " + w.attackable + " with chest " + chest.id + ", near " + near.id + ", far " + far.id );
+
+			//a thrown weapon is bright in its slot until the last one is gone
+			c.debug( "give Shuriken 1 4" );
+			c.await( "the shuriken in its slot", 5, () -> w.slots[4].has && w.slots[4].usable && w.slots[4].status.equals( "1" ) );
+			c.quickSlot( 4, 0 );
+			c.await( "the shuriken to aim", 5, () -> w.targeting );
+			c.cell( far.cell, 0 );
+			c.await( "the slot without a shuriken", 5, () -> w.slots[4].has && !w.slots[4].usable && w.slots[4].status.equals( "0" ) );
+			c.ready();
 
 			c.quickSlot( 0, 0 );
 			c.await( "the bow to aim", 5, () -> w.targeting && w.aim == 1 );
@@ -653,6 +755,473 @@ public class BridgeTests {
 			c.tap( "back" );
 			c.await( "the dungeon again", 15, () -> w.scene.equals( "GameScene" ) );
 			c.await( "the hint about it", 5, () -> w.amuletHeld );
+			host.checkOutput();
+		}
+	}
+
+	private static World.Sight sightOf( World w, int id ) {
+		for (World.Sight s : w.sights) if (s.id == id) return s;
+		return null;
+	}
+
+	private static World.Sight way( World w, int kind ) {
+		for (World.Sight s : w.ways) if (s.kind == kind) return s;
+		return null;
+	}
+
+	private static String told( World w ) {
+		StringBuilder b = new StringBuilder();
+		for (World.Sight s : w.sights) b.append( s.name ).append( '@' ).append( s.cell ).append( '=' ).append( s.bits ).append( ' ' );
+		for (World.Sight s : w.ways) b.append( s.name ).append( '@' ).append( s.cell ).append( " to " ).append( s.kind ).append( ' ' );
+		return b.toString();
+	}
+
+	/** exactly the enemies that are shown, and chests */
+	private static void sightsAreShown( World w, String when ) {
+		for (World.Sight s : w.sights) {
+			World.Char x = w.chars.get( s.id );
+			if (s.bits == 4) unless( x == null || x.cls.equals( "Chest" ), when + ": a chest that is a " + (x == null ? "" : x.cls) );
+			else unless( x != null && ((s.bits & 16) != 0 ? x.kind > 1 && (s.bits & 3) == 0 : x.kind == 1) && x.cell == s.cell, when + ": " + s.name + " is told and not shown, or elsewhere" );
+		}
+		for (World.Char x : w.chars.values()) {
+			if (x.kind > 0 && !x.cls.equals( "Chest" ) && !x.cls.endsWith( "Mimic" ) && (x.flags & (16 | 64)) == 0) unless( sightOf( w, x.id ) != null, when + ": " + x.cls + " is shown and not told" );
+		}
+	}
+
+	/**
+	 * FAILS IF a gnoll guard is not told to wear his armour of earth (bit 30 of the states) while his sapper lives, still wears it when the hero has
+	 * killed the sapper, or has one without ever having had a sapper; or a sapper has one.
+	 */
+	private static void armour() throws Exception {
+		final int earth = 1 << 30;
+		try (Host host = new Host( new File( dir, "armour" ) ); Client c = host.connect()) {
+			World w = c.world;
+			c.newGame( "WARRIOR", "AAA-AAA-AAA" );
+			c.closeWindows();
+			c.goTo( 4 );
+			c.closeWindows();
+			c.debug( "stage" );
+			c.debug( "god on" );
+			int sapper = placed( c, "GnollSapper " + (8 + 10 * w.w) + " HP=1" );
+			//the two know each other by their ids, and the next one is the guard's
+			c.debug( "act set partnerID " + (sapper + 1) );
+			int guard = placed( c, "GnollGuard " + (8 + 7 * w.w) + " keep sapperID=" + sapper );
+			unless( guard == sapper + 1, "the guard is " + guard + ", the sapper " + sapper );
+			int single = placed( c, "GnollGuard " + (5 + 7 * w.w) + " keep" );
+			c.await( "the three", 5, () -> w.chars.containsKey( sapper ) && w.chars.containsKey( guard ) && w.chars.containsKey( single ) );
+			unless( w.chars.get( guard ).states == earth, "his states are " + w.chars.get( guard ).states );
+			unless( w.chars.get( single ).states == 0 && w.chars.get( sapper ).states == 0, "an armour without a sapper" );
+			for (int i = 0; i < 60 && w.chars.containsKey( sapper ) && (w.chars.get( sapper ).flags & 64) == 0; i++) {
+				c.cell( w.chars.get( sapper ).cell, 0 );
+				c.ticks( 5 );
+				c.ready();
+			}
+			c.await( "the sapper to be dead", 10, () -> !w.chars.containsKey( sapper ) );
+			c.ticks( 3 );
+			unless( w.chars.containsKey( guard ) && w.chars.get( guard ).hp > 0, "the guard is gone" );
+			unless( w.chars.get( guard ).states == 0, "without his sapper his states are " + w.chars.get( guard ).states );
+			host.checkOutput();
+		}
+	}
+
+	private static int placed( Client c, String what ) throws IOException {
+		return Integer.parseInt( c.debug( "place " + what ).replaceAll( ".*: ", "" ).split( " " )[0] );
+	}
+
+	private static void sight() throws Exception {
+		try (Host host = new Host( new File( dir, "data" ) ); Client c = host.connect()) {
+			World w = c.world;
+			c.newGame( "WARRIOR", "AAA-AAA-AAA" );
+			c.closeWindows();
+			c.debug( "god on" );
+			int hero = w.hero().cell;
+			c.await( "the way in", 5, () -> way( w, 0 ) != null );
+			unless( way( w, 0 ).cell == w.entrance && way( w, 1 ) == null, "ways at the start: " + told( w ) );
+
+			//each kind of chest beside the mimic that imitates it
+			String[][] pairs = { { "CHEST", "Mimic" }, { "LOCKED_CHEST", "GoldenMimic" }, { "CRYSTAL_CHEST", "CrystalMimic" } };
+			int mimic = 0;
+			for (String[] pair : pairs) {
+				int real = freeCellNextTo( w, hero, true );
+				c.debug( "chest " + pair[0] + " " + real );
+				c.await( pair[0], 5, () -> w.heaps.stream().anyMatch( x -> x.cell == real && w.visuals.containsKey( x.visual ) ) );
+				World.Char m = spawned( c, pair[1], freeCellNextTo( w, hero, true ) );
+				c.await( "the sight of " + pair[1], 5, () -> sightOf( w, m.id ) != null );
+				World.Heap h = w.heaps.stream().filter( x -> x.cell == real ).findFirst().get();
+				World.Visual v = w.visuals.get( h.visual );
+				World.Sight s = sightOf( w, m.id );
+				unless( s.bits == 4 && s.cell == m.cell && s.name.equals( h.title ) && s.tex == v.tex && s.fx == v.fx && s.fy == v.fy && s.fw == v.fw && s.fh == v.fh,
+						pair[1] + " differs from a chest: " + s.name + " " + s.bits + " " + s.tex + ":" + s.fx + "," + s.fy + " " + s.fw + "x" + s.fh
+						+ ", not " + h.title + " " + v.tex + ":" + v.fx + "," + v.fy + " " + v.fw + "x" + v.fh );
+				mimic = m.id;
+			}
+			int there = w.sights.size();
+			World.Char shadow = spawned( c, "EbonyMimic", freeCellNextTo( w, hero, true ) );
+			c.seconds( 1 );
+			unless( sightOf( w, shadow.id ) == null && w.sights.size() == there, "the ebony mimic is given away" );
+
+			//one that is awake notices the hero sooner or later, one that sleeps does not see him
+			int away = -1;
+			for (int i = 0; i < w.vis.length; i++) if (plain( w, i ) && dist( w, hero, i ) >= 2) away = i;
+			World.Char rat = spawned( c, "Rat", away );
+			c.await( "the sight of the rat", 5, () -> sightOf( w, rat.id ) != null );
+			for (int i = 0; i < 30 && (sightOf( w, rat.id ) == null || sightOf( w, rat.id ).bits != 3); i++) {
+				c.tap( "wait" );
+				c.ticks( 6 );
+				c.ready();
+			}
+			unless( sightOf( w, rat.id ) != null && sightOf( w, rat.id ).bits == 3, "the rat has not noticed anybody: " + told( w ) );
+			sightsAreShown( w, "with a rat" );
+			//the ghost and others one can talk to, and allies
+			for (String friend : new String[] { "Ghost", "Shopkeeper", "MirrorImage" }) {
+				int room = -1;
+				for (int i = 0; i < w.vis.length; i++) {
+					int cell = i;
+					if (plain( w, i ) && w.chars.values().stream().noneMatch( x -> x.cell == cell ) && w.heaps.stream().noneMatch( x -> x.cell == cell )) room = i;
+				}
+				World.Char f = spawned( c, friend, room );
+				c.await( "the sight of " + friend, 5, () -> sightOf( w, f.id ) != null );
+				unless( (sightOf( w, f.id ).bits & 23) == 16 && sightOf( w, f.id ).fw > 0, friend + " is told as " + sightOf( w, f.id ).bits );
+			}
+			sightsAreShown( w, "with friends" );
+			c.debug( "give PotionOfInvisibility 1 1" );
+			c.quickSlot( 1, 0 );
+			c.await( "the rat not to see an invisible hero", 10, () -> sightOf( w, rat.id ) != null && (sightOf( w, rat.id ).bits & 1) == 0 );
+
+			c.debug( "map" );
+			c.await( "the way down", 5, () -> way( w, 1 ) != null );
+			unless( w.exit == -1 || way( w, 1 ).cell == w.exit, "the way down: " + told( w ) );
+			unless( way( w, 0 ).fx != way( w, 1 ).fx, "both ways have one picture" );
+			String before = told( w );
+			try (Client other = host.connect()) {
+				other.await( "the same after connecting again", 10, () -> told( other.world ).equals( before ) );
+			}
+			host.checkOutput();
+		}
+		try (Host host = new Host( new File( dir, "far" ) ); Client c = host.connect()) {
+			World w = c.world;
+			c.newGame( "WARRIOR", "AAA-AAA-AAA" );
+			c.debug( "god on" );
+			c.goTo( 3 );
+			c.closeWindows();
+			//placed, not spawned, so that it can be woken later
+			int chest = freeCellNextTo( w, w.hero().cell, true );
+			c.debug( "place Mimic " + chest + " keep hidden" );
+			c.await( "the mimic", 5, () -> w.chars.values().stream().anyMatch( x -> x.cell == chest ) );
+			World.Char m = w.chars.values().stream().filter( x -> x.cell == chest ).findFirst().get();
+			c.await( "the sight of the mimic", 5, () -> sightOf( w, m.id ) != null );
+			//those behind walls are known by mind vision, and do not see the hero
+			sightsAreShown( w, "at depth 3" );
+			int near = w.sights.size();
+			c.debug( "give PotionOfMindVision 1 1" );
+			c.quickSlot( 1, 0 );
+			c.await( "mind vision", 10, () -> w.sights.size() > near );
+			c.ready();
+			c.seconds( 1 );
+			sightsAreShown( w, "with mind vision" );
+			int blind = 0;
+			for (World.Sight s : w.sights) if (s.bits != 4 && dist( w, s.cell, w.hero().cell ) > 12) {
+				blind++;
+				unless( (s.bits & 1) == 0, s.name + " sees the hero from " + dist( w, s.cell, w.hero().cell ) + " cells away" );
+				//the game counts its cell as in view, so only this tells that it is elsewhere
+				unless( (w.vis[s.cell] & 4) != 0 && (s.bits & 8) != 0, s.name + " behind walls is not said to be only sensed: " + s.bits );
+			}
+			unless( blind > 0, "nobody was far away: " + told( w ) );
+
+			//a chest that was seen stays on the map, and so does the false one
+			c.debug( "map" );
+			c.await( "the way down", 5, () -> way( w, 1 ) != null );
+			int to = way( w, 1 ).cell;
+			for (int i = 0; i < 60 && dist( w, w.hero().cell, m.cell ) < 12; i++) {
+				c.cell( to, 0 );
+				c.ticks( 20 );
+				c.ready();
+				if (w.depth != 3) break;
+			}
+			unless( w.depth == 3 && (w.vis[m.cell] & 4) == 0, "the mimic is still in view" );
+			unless( sightOf( w, m.id ) != null && sightOf( w, m.id ).bits == 4, "out of view the mimic is no longer told like a chest" );
+
+			//one that wakes unseen stays a chest to the player, until he sees it
+			c.debug( "act call stopHiding" );
+			int turns = 0;
+			for (; turns < 60 && sightOf( w, m.id ) != null && sightOf( w, m.id ).bits == 4; turns++) {
+				unless( sightOf( w, m.id ).cell == chest, "the chest walks" );
+				c.tap( "wait" );
+				c.ticks( 6 );
+				c.ready();
+			}
+			unless( sightOf( w, m.id ) != null, "a mimic that woke unseen was given away after " + turns + " turns" );
+			unless( sightOf( w, m.id ).bits != 4 && turns > 1, "the mimic did not come, this check sees nothing: " + turns );
+			host.checkOutput();
+		}
+	}
+
+	/** enemies move in every turn, so where one is counts when the hero is ready */
+	private static int placeOf( Client c, int id ) throws IOException {
+		c.ready();
+		c.seconds( 0.3 );
+		unless( c.world.chars.containsKey( id ), "it is gone" );
+		return c.world.chars.get( id ).cell;
+	}
+
+	private static int asks( World w ) {
+		int id = -1;
+		for (World.Event e : w.events) if (e.name.equals( "wandAsks" )) id = e.a;
+		return id;
+	}
+
+	/** the first pull: it asks, without a window, and nothing else happens */
+	private static void asked( Client c, int id ) throws IOException {
+		World w = c.world;
+		int cell = placeOf( c, id ), hp = w.chars.get( id ).hp, at = w.hero().cell;
+		c.cell( cell, 3 );
+		c.await( "the wand to ask", 5, () -> asks( w ) == id );
+		c.seconds( 0.5 );
+		unless( asks( w ) == id && w.topWindow() == null && w.chars.get( id ).hp == hp && w.hero().cell == at && w.ready, "the first pull did something" );
+	}
+
+	private static void notAsked( Client c, int cell, int button, String why ) throws IOException {
+		c.ready();
+		int before = c.world.events( "wandAsks" );
+		c.cell( cell, button );
+		c.seconds( 1 );
+		unless( c.world.events( "wandAsks" ) == before, why );
+	}
+
+	private static File[] kept( Host host ) {
+		File[] all = new File( host.data, "Pictures" ).listFiles();
+		if (all == null) return new File[0];
+		Arrays.sort( all );
+		return all;
+	}
+
+	/** waits for the picture of the run, keeps it by its button and compares the file with what the window shows */
+	private static void keepRun( Host host, Client c, String name ) throws Exception {
+		World w = c.world;
+		c.await( "the picture of the run, " + name, 12, () -> w.topWindow() != null && w.topWindow().cls.equals( "WndRun" ) );
+		quiet( c );
+		png( w, name + ".png", 0x406080 );
+		int before = kept( host ).length;
+		World.Region r = w.topWindow();
+		int[] shown = w.surface.clone();
+		c.click( r.x + r.w * 0.33f, r.y + r.h - r.h * 0.07f );
+		c.await( "the picture to be kept", 5, () -> kept( host ).length == before + 1 );
+		quiet( c );
+		png( w, name + "-kept.png", 0x406080 );
+		World.Region now = w.topWindow();
+		unless( now != null && now.toString().equals( r.toString() ), "the window after keeping it: " + now + ", before " + r );
+		java.awt.image.BufferedImage file = ImageIO.read( kept( host )[before] );
+		ImageIO.write( file, "png", new File( dir, name + "-file.png" ) );
+		unless( file.getWidth() == r.w * 2 && file.getHeight() < r.h * 2 && file.getHeight() > r.h * 1.5, "the file is " + file.getWidth() + "x" + file.getHeight() + " for " + r );
+		//all but the lower edge, where the buttons were
+		int differ = 0, all = 0;
+		for (int y = 12; y < file.getHeight() / 2 - 24; y++) for (int x = 12; x < r.w - 12; x++) {
+			int a = file.getRGB( x * 2, y * 2 ), b = shown[(r.y + y) * w.surfaceW + r.x + x];
+			all++;
+			for (int s = 0; s < 24; s += 8) if (Math.abs( (a >> s & 255) - (b >> s & 255) ) > 60) { differ++; break; }
+		}
+		unless( differ < all / 200, differ + " of " + all + " pixels of the file are not those of the window" );
+		//the button is used up
+		c.click( r.x + r.w * 0.33f, r.y + r.h - r.h * 0.07f );
+		c.seconds( 0.5 );
+		unless( kept( host ).length == before + 1, "kept twice" );
+	}
+
+	private static void turns() throws Exception {
+		File data = new File( dir, "data" );
+		int cell, far;
+		try (Host host = new Host( data ); Client c = host.connect()) {
+			World w = c.world;
+			c.newGame( "WARRIOR", "AAA-AAA-AAA" );
+			c.closeWindows();
+			//the stones are thrown at a cell beside him, and he makes a step
+			int stones = w.slots[0].qty, before = w.hero().cell;
+			c.quickSlot( 0, 0 );
+			c.await( "the stones to aim", 5, () -> w.targeting );
+			c.cell( freeCellNextTo( w, before, true ), 0 );
+			c.await( "a stone less", 5, () -> w.slots[0].qty == stones - 1 && w.ready );
+			c.cell( freeCellNextTo( w, before, true ), 0 );
+			c.await( "a step", 5, () -> w.hero().cell != before && w.ready );
+			cell = w.hero().cell;
+			c.seconds( 1 );
+			host.process.destroyForcibly();
+			host.process.waitFor();
+		}
+		int length;
+		try (Host host = new Host( data ); Client c = host.connect()) {
+			World w = c.world;
+			c.load( 1 );
+			unless( w.hero().cell == cell, "he stands at " + w.hero().cell + ", not at " + cell );
+			unless( w.slots[0].qty == 2 && w.heaps.stream().anyMatch( h -> h.title.toLowerCase( java.util.Locale.ROOT ).contains( "stone" ) ), "the stones: " + w.slots[0].qty );
+			//the middle of a long walk
+			int goal = -1;
+			for (int i = 0; i < w.vis.length; i++) if (plain( w, i ) && (goal == -1 || dist( w, cell, i ) > dist( w, cell, goal ))) goal = i;
+			length = dist( w, cell, goal );
+			unless( length >= 3, "no way to go" );
+			c.cell( goal, 0 );
+			int to = goal;
+			c.await( "the last but one step", 10, () -> dist( w, w.hero().cell, to ) <= 1 );
+			far = w.hero().cell;
+			host.process.destroyForcibly();
+			host.process.waitFor();
+		}
+		try (Host host = new Host( data ); Client c = host.connect()) {
+			World w = c.world;
+			c.load( 1 );
+			unless( dist( w, w.hero().cell, far ) <= 1, "of a walk of " + length + " the last " + dist( w, w.hero().cell, far ) + " steps are lost" );
+			c.step( 0, 1 );
+			c.step( 1, 0 );
+			c.debug( "die Rat" );
+			c.seconds( 2 );
+			host.process.destroyForcibly();
+			host.process.waitFor();
+		}
+		try (Host host = new Host( data ); Client c = host.connect()) {
+			c.debugOnly( "load 1" );
+			c.await( "the refusal", 10, () -> !c.world.debugAnswers.isEmpty() );
+			unless( c.world.debugAnswers.get( 0 ).startsWith( "0 " ), "the dead hero lives: " + c.world.debugAnswers );
+			for (File f : new File( data, "game1" ).listFiles()) unless( !f.getName().endsWith( ".turn" ), "left over: " + f );
+		}
+	}
+
+	private static void ending() throws Exception {
+		try (Host host = new Host( new File( dir, "data" ) ); Client c = host.connect()) {
+			World w = c.world;
+			c.newGame( "WARRIOR", "AAA-AAA-AAA" );
+			c.closeWindows();
+			c.debug( "die Rat" );
+			c.seconds( 1.5 );
+			unless( w.topWindow() == null, "it covers the game over: " + w.topWindow() );
+			c.await( "the picture", 8, () -> w.topWindow() != null );
+			//whoever still fights as he dies must not miss it
+			c.tap( "back" );
+			c.seconds( 0.5 );
+			unless( w.topWindow() != null, "closed at once" );
+			unless( kept( host ).length == 0, "kept without being asked" );
+			keepRun( host, c, "run-rat" );
+			c.closeWindows();
+			c.seconds( 5 );
+			unless( w.topWindow() == null && w.inGame, "it comes back: " + w.topWindow() );
+
+			c.newGame( "MAGE", "AAA-AAA-AAA" );
+			c.closeWindows();
+			c.debug( "goto 15" );
+			c.await( "floor 15", 30, () -> w.inGame && w.depth == 15 );
+			c.ready();
+			c.closeWindows();
+			c.debug( "die DM300" );
+			keepRun( host, c, "run-dm300" );
+			World.Region r = w.topWindow();
+			c.click( r.x + r.w * 0.82f, r.y + r.h - r.h * 0.07f );
+			c.await( "the button to close it", 5, () -> w.topWindow() == null );
+
+			c.newGame( "HUNTRESS", "AAA-AAA-AAA" );
+			c.closeWindows();
+			c.debug( "win" );
+			c.await( "the surface", 15, () -> w.scene.equals( "SurfaceScene" ) );
+			c.seconds( 2 );
+			c.debug( "scene RankingsScene" );
+			c.await( "the rankings", 15, () -> w.scene.equals( "RankingsScene" ) );
+			c.seconds( 2 );
+			png( w, "run-won.png", 0x406080 );
+			//the menus do not tell their windows: it is where the last one was, and the file tells what it was
+			int before = kept( host ).length;
+			c.click( r.x + r.w * 0.33f, r.y + r.h - r.h * 0.07f );
+			c.await( "the picture of the won game to be kept", 5, () -> kept( host ).length == before + 1 );
+			ImageIO.write( ImageIO.read( kept( host )[before] ), "png", new File( dir, "run-won-file.png" ) );
+			host.checkOutput();
+		}
+	}
+
+	private static void wands() throws Exception {
+		try (Host host = new Host( new File( dir, "data" ) ); Client c = host.connect()) {
+			World w = c.world;
+			c.newGame( "MAGE", "AAA-AAA-AAA" );
+			c.closeWindows();
+			c.debug( "god on" );
+			int hero = w.hero().cell, away = -1;
+			for (int d = 1; d <= 4; d++) for (int s : new int[]{ 1, -1, w.w, -w.w }) {
+				boolean free = true;
+				for (int i = 1; i <= d; i++) free &= plain( w, hero + s * i );
+				if (free) away = hero + s * d;
+			}
+			unless( away != -1 && dist( w, hero, away ) >= 2, "no room for a shot" + around( w, hero ) );
+			int id = spawned( c, "DM200", away ).id, full = w.chars.get( id ).hp;
+
+			//left alone it gives up, and then the next pull is a first one again
+			asked( c, id );
+			c.await( "it to give up", 7, () -> asks( w ) == -1 );
+			asked( c, id );
+			//a click where nothing is, as B makes one
+			int inert = -1;
+			for (int i = 0; i < w.terrain.length && inert == -1; i++) if (w.terrain[i] == 4 && dist( w, i, hero ) > 6) inert = i;
+			c.cell( inert, 0 );
+			c.await( "a click elsewhere to end it", 2, () -> asks( w ) == -1 );
+			unless( w.chars.get( id ).hp == full && w.hero().cell == hero && !w.targeting, "it shot without a second pull" );
+			//opening something ends it too
+			asked( c, id );
+			c.tap( "back" );
+			c.await( "the menu to end it", 3, () -> asks( w ) == -1 && w.topWindow() != null );
+			c.closeWindows();
+
+			//the staff holds four charges, and then there is nothing to ask
+			for (int shot = 1; shot <= 4; shot++) {
+				int before = w.chars.get( id ).hp;
+				asked( c, id );
+				c.cell( w.chars.get( id ).cell, 3 );
+				c.await( "shot " + shot + " to hit", 5, () -> w.chars.get( id ).hp < before );
+				unless( w.hero().cell == hero && w.topWindow() == null && asks( w ) == -1, "after the shot: a window, a step or still asking" );
+			}
+			notAsked( c, placeOf( c, id ), 3, "asked with an empty staff" );
+
+			//a wand from the bag is in the hand while it is aimed
+			c.ready();
+			c.debug( "give WandOfFrost 1 3" );
+			c.ready();
+			String staff = w.equipment[0].name;
+			c.quickSlot( 3, 0 );
+			c.await( "the wand to aim", 5, () -> w.targeting && w.aim == 2 );
+			c.await( "the wand in the hand", 5, () -> w.equipment[0].name.toLowerCase().contains( "frost" ) );
+			asked( c, id );
+			unless( w.targeting && w.equipment[0].name.toLowerCase().contains( "frost" ), "in the hand while it asks: " + w.equipment[0].name );
+			int before = w.chars.get( id ).hp;
+			c.cell( w.chars.get( id ).cell, 3 );
+			c.await( "the wand to hit", 5, () -> w.chars.get( id ).hp < before );
+			c.await( "the staff again", 5, () -> w.equipment[0].name.equals( staff ) );
+
+			//charged again: blows and clicks on himself are not asked about
+			c.debug( "give ScrollOfRecharging 1 4" );
+			c.ready();
+			c.quickSlot( 4, 0 );
+			c.seconds( 1 );
+			for (int i = 0; i < 12; i++) { c.ready(); c.tap( "wait" ); }
+			c.ready();
+			unless( dist( w, w.hero().cell, w.chars.get( id ).cell ) == 1, "the enemy did not come" );
+			//asking about one enemy must not let the other be shot with a single pull
+			int second = spawned( c, "Rat", freeCellNextTo( w, w.hero().cell, true ) ).id, rat = w.chars.get( second ).hp;
+			asked( c, id );
+			asked( c, second );
+			unless( w.chars.get( second ).hp == rat, "the other one was shot at once" );
+			int hp = w.chars.get( id ).hp;
+			//a blow can miss
+			for (int i = 0; i < 20 && w.chars.containsKey( id ) && w.chars.get( id ).hp == hp; i++) {
+				c.ready();
+				c.cell( placeOf( c, id ), 0 );
+				c.seconds( 1 );
+				unless( asks( w ) == -1, "a blow was asked about" );
+			}
+			unless( !w.chars.containsKey( id ) || w.chars.get( id ).hp < hp, "blows do nothing" );
+			notAsked( c, w.hero().cell, 3, "asked about himself" );
+			host.checkOutput();
+		}
+		//who has neither
+		try (Host host = new Host( new File( dir, "warrior" ) ); Client c = host.connect()) {
+			World w = c.world;
+			c.newGame( "WARRIOR", "AAA-AAA-AAA" );
+			c.closeWindows();
+			c.debug( "god on" );
+			World.Char rat = spawned( c, "Rat", freeCellNextTo( w, w.hero().cell, true ) );
+			notAsked( c, rat.cell, 3, "asked with a sword" );
 			host.checkOutput();
 		}
 	}

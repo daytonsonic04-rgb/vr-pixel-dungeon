@@ -1,0 +1,25 @@
+# The player's own figure on short and on long walks, as seen through his eyes.
+# FAILS IF: on a walk of 1 to 5 steps the own figure is drawn in any frame, or one of 14 or more goes black without it having
+# been seen before, or a walk does not end, or anything logs an error.
+debug newgame WARRIOR 12345
+until ingame 60
+until ready
+debug god on
+debug map
+wait 3
+walk 1
+walk 3
+walk 5
+walk 5
+walk 14
+walk 4
+walk 18
+walk 5
+walk 22
+walk 3
+walk 16
+walk 15
+walk 5
+walk 17
+walk 14
+walk 2

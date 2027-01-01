@@ -1,0 +1,40 @@
+# A wounded swarm of flies in a doorway: its health bar lies over the lintel. And a slot of the hot bar given something else by hand.
+# FAILS IF: holding the trigger on a full slot of the hot bar does not open the choice of what goes into it.
+# LOOK, wrong is: the health bar cut or hidden by the wall over the door, or hidden in k03 by the door's side; the flies or the hero's
+# arrow not on the mini map, at the top left.
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+until shown 30
+wait 1
+debug god on
+hand left -0.3 1.0 0.3
+hand right 0.3 1.0 0.3 0 -40
+go on cell 8 8
+until ready
+debug spawn Swarm @8,6
+debug hurt 20
+cam first 0 0 96
+wait 0.4
+shot k01-doorway
+state k01
+wait 1
+shot k02-near
+cam first 0 -20 96
+wait 0.5
+shot k03-up
+debug kill
+wait 1
+until ready
+cam first 0 15 96
+wait 1
+aim right ui 786 516
+wait 0.4
+press right trigger
+wait 1
+release right trigger
+wait 1
+expect hints choosing on
+shot k04-choose

@@ -193,7 +193,7 @@ public class InteractionSceneTests {
 			w.I32(20).I32(20).I32(0).I32(1).I32(3).I32(10).I32(10).I32(0).I32(0).I32(1).I32(heroY * N + heroX).Bool(true).Bool(false).U8(0).F32(0).I32(8);
 			for (int i = 0; i < 4; i++) w.Bool(false).I32(0).U16(0).U16(0).U16(0).U16(0).Str("");
 			w.U8(6);
-			for (int i = 0; i < 6; i++) w.Bool(false).I32(0).U16(0).U16(0).U16(0).U16(0).I32(1).Bool(true).Str("");
+			for (int i = 0; i < 6; i++) w.Bool(false).I32(0).U16(0).U16(0).U16(0).U16(0).I32(1).Bool(true).Str("").U32(0).Str("").U32(0).I32(-1).U16(0).U16(0).U16(0).U16(0).Str("");
 			w.U8(0).I32(-1);
 		});
 	}
@@ -299,7 +299,7 @@ public class InteractionSceneTests {
 		Color c = At(new Vector3(5.5f - 0.44f, 0.03f, -4.5f - 0.44f));
 		Assert.IsTrue(c.r > 0.75f && c.g < 0.45f && c.b < 0.45f, "corner of the cell: " + c);
 		rig.Right.Trigger.Set(true, Dt); Run(8); rig.Right.Trigger.Set(false, Dt); Run(20);
-		Assert.AreEqual("cell " + (4 * N + 5) + " 0", Sent);
+		Assert.AreEqual("cell " + (4 * N + 5) + " " + InteractionController.Pointed, Sent);
 
 		Aim(2, 3); Run(40); Aim(2, 3); Run(20);
 		Assert.AreEqual(Mark.Move, system.Controls.View.Mark);
@@ -420,8 +420,8 @@ public class InteractionSceneTests {
 		Assert.Greater(Different(seen[0], seen[2]), 200, "blind");
 	}
 
-	// FAILS IF: together with the real UI the wheel cannot be used (the UI blocks both hands while it is open), the
-	// settings board does not stop the controls, the ray to it is hidden behind it, or B does not close it, or the view chosen on the board is not taken.
+	// FAILS IF: together with the real UI the left grip does not wait, the
+	// settings board does not stop the buttons or does not let him walk, the ray to it is hidden behind it, or B does not close it, or the view chosen on the board is not taken.
 	[Test] public void WorksWithTheRealUi() {
 		Up(true);
 		var ui = ctx.Get<SPDVR.UI.IVrUi>();
@@ -430,17 +430,14 @@ public class InteractionSceneTests {
 		got.Clear();
 		Assert.AreSame(system.Controls.Wheel, ctx.Get<QuickWheel>());
 		rig.LeftAim = new Vector3(0, 0, 1); Run(5);
-		rig.Left.Grip.Set(true, Dt); Run(10);
-		var wheel = system.Controls.Wheel;
-		Assert.IsTrue(wheel.Open);
-		Vector2 at = QuickWheel.Place(2, 6, 0.09f);
-		rig.LeftAim = wheel.Centre + wheel.Rotation * new Vector3(at.x, at.y, 0) - rig.LeftAt; Run(10);
-		rig.Left.Grip.Set(false, Dt); Run(30);
-		Assert.AreEqual("slot 2 0", Sent);
+		rig.Left.Grip.Set(true, Dt); Run(8); rig.Left.Grip.Set(false, Dt); Run(20);
+		Assert.AreEqual("action rest", Sent);
 
 		got.Clear(); ui.OpenSettings(); Run(10);
 		rig.Left.Stick = new Vector2(0, 1); Run(30); rig.Left.Stick = Vector2.zero; Run(5);
-		Assert.IsEmpty(got, "walked behind the board: " + Sent);
+		StringAssert.StartsWith("step 0 -1", Sent, "the menu is no reason to stand still");
+		got.Clear(); rig.Left.Grip.Set(true, Dt); Run(5); rig.Left.Grip.Set(false, Dt); Run(10);
+		Assert.IsEmpty(got, "waited behind the board: " + Sent);
 		var board = ((SPDVR.UI.UiSystem)ui).SettingsBoard;
 		rig.RightAim = board.PointAt(new Vector2(board.Width * 0.5f, board.Height * 0.3f)) - rig.RightAt;
 		Quaternion before = rig.Camera.transform.localRotation;
@@ -507,6 +504,55 @@ public class InteractionSceneTests {
 		Assert.Greater(Mathf.Abs(Mathf.DeltaAngle(yaw, rig.Root.eulerAngles.y)), 10, "did not turn");
 	}
 
+	// FAILS IF: together with the real UI, with the right ray on the inventory pane, the right stick pressed once, then tilted to the
+	// lower right does not use the third slot once, the UI does not know of the wheel, or the pane scrolls or the view turns
+	// meanwhile; or if the wheel drawn is not the one without the outer ring (its board is narrower than 0.36 m), or is not
+	// before the camera.
+	[Test] public void TheItemWheelWorksWithTheRealUi() {
+		Up(true);
+		var ui = ctx.Get<SPDVR.UI.IVrUi>();
+		PointAtRegion(Hand.Right, RegionKind.InventoryPane, 720, 555, 560, 245);
+		float yaw = rig.Root.eulerAngles.y;
+		rig.Right.StickClick.Set(true, Dt); Run(5); rig.Right.StickClick.Set(false, Dt); Run(20);
+		Assert.IsTrue(ui.WheelOpen);
+		rig.Right.Stick = new Vector2(0.866f, -0.5f); Run(15);
+		var board = scene.transform.GetComponentsInChildren<MeshRenderer>();
+		MeshRenderer slots = System.Array.Find(board, r => r.name == "Slots");
+		Assert.IsNotNull(slots, "nothing is drawn");
+		Assert.That(slots.GetComponent<MeshFilter>().sharedMesh.bounds.size.x, Is.InRange(0.2f, 0.36f));
+		Vector3 v = rig.Camera.WorldToViewportPoint(slots.bounds.center);
+		Assert.IsTrue(v.z > 0.4f && v.x > 0.2f && v.x < 0.8f && v.y > 0.2f && v.y < 0.8f, "in view: " + v);
+		rig.Right.Stick = Vector2.zero; Run(20);
+		Assert.AreEqual("slot 2 0", Sent);
+		Assert.AreEqual(yaw, rig.Root.eulerAngles.y, 0.01f);
+		Assert.IsFalse(ui.WheelOpen);
+	}
+
+	// FAILS IF: a direction icon pressed in the real UI does not reach the controls: the enemy's cell has to be sent once, as
+	// pointed at, which the UI's own click would not say; or it sends anything behind the settings board.
+	[Test] public void ADirectionIconReachesTheControls() {
+		Up(true);
+		var ui = (SPDVR.UI.UiSystem)ctx.Get<SPDVR.UI.IVrUi>();
+		var press = typeof(SPDVR.UI.UiSystem).GetMethod("OnCell", BindingFlags.Instance | BindingFlags.NonPublic);
+		press.Invoke(ui, new object[] { 4 * N + 5 }); Run(20);
+		Assert.AreEqual("cell " + (4 * N + 5) + " " + InteractionController.Pointed, Sent);
+		got.Clear(); ui.OpenSettings(); Run(5);
+		press.Invoke(ui, new object[] { 4 * N + 5 }); Run(20);
+		Assert.IsEmpty(got, Sent);
+	}
+
+	// FAILS IF: the stick that panels scroll by is not at rest while it is pressed in and, after that, until it was back in the
+	// middle; does not work again then; or the tilt that the item wheel reads is not the real one all the while.
+	[Test] public void APressedStickScrollsNothing() {
+		var real = new SPDVR.Rig.PlayerRig();
+		var rest = typeof(SPDVR.Rig.PlayerRig).GetMethod("RestPressed", BindingFlags.Instance | BindingFlags.NonPublic);
+		foreach ((float y, bool pressed, float seen) in new[] { (1f, false, 1f), (1f, true, 0f), (0f, true, 0f), (1f, true, 0f), (1f, false, 0f), (0.6f, false, 0f), (0.1f, false, 0.1f), (1f, false, 1f) }) {
+			real.Right.StickClick.Set(pressed, Dt); real.Right.Stick = new Vector2(0, y);
+			rest.Invoke(real, new object[] { Hand.Right, real.Right });
+			Assert.AreEqual((seen, y), (real.Right.Stick.y, real.Tilt(Hand.Right).y), y + " " + pressed);
+		}
+	}
+
 	static void Click(SPDVR.UI.WidgetPanel p, string label) {
 		for (int i = 0; i < p.Count; i++) {
 			if (!p.IsButton(i) || p.TextOf(i) != label) continue;
@@ -518,8 +564,7 @@ public class InteractionSceneTests {
 		Assert.Fail("no button " + label);
 	}
 
-	// FAILS IF: while the right ray rests on a button at the left wrist the left grip does not open the wheel, or it does not
-	// stay open; the left trigger, which asks for the cell the right hand points at, sends something although that is a
+	// FAILS IF: while the right ray rests on a button at the left wrist the left grip does not wait; the left trigger, which asks for the cell the right hand points at, sends something although that is a
 	// button; or it does not ask for the enemy's cell as soon as the right hand points there.
 	[Test] public void TheLeftHandWorksWhileTheRightPointsAtTheWrist() {
 		Up(true);
@@ -531,11 +576,8 @@ public class InteractionSceneTests {
 		got.Clear();
 		rig.Left.Trigger.Set(true, Dt); Run(8); rig.Left.Trigger.Set(false, Dt); Run(20);
 		Assert.IsEmpty(got, "a button is no cell: " + Sent);
-		rig.Left.Grip.Set(true, Dt); Run(3);
-		Assert.IsTrue(system.Controls.Wheel.Open, "the wheel");
-		Run(40);
-		Assert.IsTrue(system.Controls.Wheel.Open, "the wheel closed by itself");
-		rig.Left.Grip.Set(false, Dt); Run(20);
+		rig.Left.Grip.Set(true, Dt); Run(8); rig.Left.Grip.Set(false, Dt); Run(20);
+		Assert.AreEqual("action rest", Sent, "the left grip");
 		Aim(5, 4, 0.4f); Run(40); Aim(5, 4, 0.4f); Run(20);
 		got.Clear();
 		rig.Left.Trigger.Set(true, Dt); Run(8); rig.Left.Trigger.Set(false, Dt); Run(20);

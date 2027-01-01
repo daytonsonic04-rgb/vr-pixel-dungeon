@@ -257,6 +257,19 @@ public class FxLogicTests {
 		Assert.AreEqual(-4.5f, free.z, 0.02f);
 	}
 
+	/// FAILS IF the lightning of the DM-100 does not start at its eye (DM100Sprite.zap: 1 px beside and 6 or 8 px above its middle), or any
+	/// other bolt does not start in the middle of who casts it.
+	[Test] public void LightningStartsAtTheEye() {
+		var a = Char(1, 2, 6); var b = Char(2, 8, 6);
+		var p = Placer(Room(), Above, a, b);
+		foreach (int up in new[] { 6, 8 }) {
+			var s = p.StartPoint(a.X + 1, a.Y - up) - FxPlacer.Middle(a);
+			Assert.AreEqual(0, s.x, 1e-3); Assert.AreEqual(0, s.z, 1e-3);
+			Assert.AreEqual(up / 16f, s.y, 0.07f);
+		}
+		Assert.Less((p.StartPoint(a.X, a.Y) - FxPlacer.Middle(a)).magnitude, 1e-3);
+	}
+
 	/// FAILS IF a flash could be brighter than 35 % or come more than three times in a second: a risk for some players.
 	[Test] public void FlashesAreSoftAndRare() {
 		var f = new FlashModel();

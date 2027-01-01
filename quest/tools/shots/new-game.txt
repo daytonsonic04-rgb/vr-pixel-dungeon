@@ -1,11 +1,11 @@
 # The way of a new player: from the first screen into the dungeon and down a floor, through the game's own buttons.
-# In a first game the original hides the status, toolbar and inventory, and the doors out of the first room, until the book that lies
+# In a first game the original hides the status and inventory (and the toolbar, which the bridge keeps), and the doors out of the first room, until the book that lies
 # there is picked up, opened with the journal button and closed again (GameScene.endIntro). So this tour does that too.
 # The run is not seeded, so every one gets another floor. Debug commands only kill the floor's own creatures (which makes the hero
 # level 2), bring one rat and show where the stairs are; the hero is not made invulnerable.
 # NOT A DEFECT: "there is no heap tome of dungeon mastery" and all that follows from it. On some floors (2 of 13 seen) high grass hides
 # the book from the entrance, as in the original, and a script cannot search for it: look at 4-floor.png and run it again.
-# FAILS IF: a button does not lead to its scene; the hero is no Warrior; the HUD is there before the book was read or missing after;
+# FAILS IF: a button does not lead to its scene; the hero is no Warrior; the hot bar is missing at any time, the rest of the HUD is there before the book was read or missing after;
 # the book does not open; a click does not bring the hero to the book or the entrance, a step not to the next cell, the stairs not
 # to floor 2 in the sewers; the entrance does not answer with a message; the inventory item does not open its window or that does not
 # close; the rat survives ten blows; a picture is (nearly) black; the host dies or anything logs an error.
@@ -44,10 +44,18 @@ cam rig 0 1.6 0 0 15 85
 wait 0.5
 shot 4-floor
 ui 4-floor-ui
+# many first floors begin among tall grass: the menu stands before it
+action back
+until window 10
+wait 1
+shot 4a-menu
+action back
+until nowindow 10
+wait 0.5
 state 4-floor
 expect lit 15
-# the book, without which there is no HUD and no way out of the room
-expect panel no Toolbar
+# the book, without which there is no HUD but the hot bar, and no way out of the room
+expect panel Toolbar
 expect panel no InventoryPane
 go on heap tome of dungeon mastery
 expect log tome of dungeon mastery
@@ -59,7 +67,10 @@ shot 4b-book
 expect lit 15
 action back
 until nowindow 10
-wait 3
+expect panel Toolbar
+wait 1
+expect panel Toolbar
+wait 2
 until ready
 expect panel Status
 expect panel Toolbar

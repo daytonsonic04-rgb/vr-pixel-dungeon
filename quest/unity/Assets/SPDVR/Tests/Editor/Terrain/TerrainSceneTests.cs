@@ -153,6 +153,57 @@ namespace SPDVR.Tests.World
             }
         }
 
+        /// <summary>The two doors of such a room with a wall on either side.</summary>
+        static TerrainFixture InWall(int region, int id)
+        {
+            var f = TerrainFixture.Room(region, id);
+            foreach (int c in new[] { 2 * 9 + 3, 2 * 9 + 5, 3 * 9 + 2, 5 * 9 + 2 }) f.Cells[c].Terrain = (byte)Tid.Wall;
+            return f;
+        }
+
+        // FAILS IF: a red wall behind a closed crystal door does not show through its leaf and its lock, from either side and in either
+        // direction, or shows as if there were no door, or the leaf is not blue, or a locked door lets any of it through.
+        [Test]
+        public void CrystalDoorsAreSeenThrough([Values(0, 2, 4)] int region, [Values(false, true)] bool sideways, [Values(false, true)] bool behind)
+        {
+            using (var s = new TerrainStage())
+            {
+                var red = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                var m = new Material(Shader.Find("Universal Render Pipeline/Unlit")); m.color = Color.red;
+                red.GetComponent<Renderer>().sharedMaterial = m;
+                red.transform.SetParent(s.Root, false);
+                float d = behind ? -1 : 1; // the doors are in the cells 4,2 and 2,4; he looks at one from inside the room, or out of the passage
+                var door = sideways ? new Vector3(2.5f, .42f, -4.5f) : new Vector3(4.5f, .42f, -2.5f);
+                var way = sideways ? new Vector3(-d, 0, 0) : new Vector3(0, 0, d);
+                red.transform.localPosition = door + way * .8f; red.transform.localScale = new Vector3(.9f, .9f, .9f);
+                var px = new Color32[3][];
+                int k = 0;
+                foreach (int id in new[] { Tid.CrystalDoor, Tid.LockedDoor })
+                {
+                    InWall(region, id).Into(s.View); s.View.BuildAll();
+                    s.Light(door - way * .8f + Vector3.up * .3f);
+                    px[k++] = s.Shoot(door - way * .9f, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, 0, 60, 256, 256, "door" + id + region + sideways + behind);
+                }
+                red.SetActive(false);
+                InWall(region, Tid.CrystalDoor).Into(s.View); s.View.BuildAll();
+                px[2] = s.Shoot(door - way * .9f, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, 0, 60, 256, 256);
+                // the left part of the leaf, and the middle with the lock
+                foreach (int x in new[] { 74, 128 })
+                {
+                    float Red(Color32[] p) { float n = 0; for (int j = 90; j < 140; j++) for (int i = -6; i < 6; i++) n += p[j * 256 + x + i].r; return n / 600; }
+                    float with = Red(px[0]), without = Red(px[2]), locked = Red(px[1]);
+                    TestContext.WriteLine("at " + x + ": red " + with + ", without " + without + ", locked door " + locked);
+                    Assert.Greater(with - without, 40, "nothing shines through at " + x); Assert.Less(with, 245, "no door at " + x);
+                }
+                var c = px[2][120 * 256 + 74];
+                Assert.Greater(c.b, c.r + 10, "not blue: " + c);
+                int clear = 0;
+                for (int j = 90; j < 140; j++) for (int i = 70; i < 186; i++) { var p = px[1][j * 256 + i]; if (p.r > 200 && p.g < 30 && p.b < 30) clear++; }
+                Assert.AreEqual(0, clear, "a locked door is seen through");
+                UnityEngine.Object.DestroyImmediate(m);
+            }
+        }
+
         // FAILS IF: one pixel differs between a secret door and a wall seen by the same eyes.
         [Test]
         public void SecretDoorOnScreen([Range(0, 4)] int region)
@@ -166,6 +217,34 @@ namespace SPDVR.Tests.World
             }
             Assert.Greater(TerrainStage.Brightness(a, 256, 0, 0, 256, 256), 10, "the picture is empty");
             for (int i = 0; i < a.Length; i++) Assert.AreEqual(a[i], b[i], "pixel " + i % 256 + "," + i / 256);
+        }
+
+        // FAILS IF: the rim of the well under a broken floor is not about half way down the chasm, where one sees it from the edge.
+        [Test]
+        public void TheHiddenWellIsHalfWayDown()
+        {
+            var f = TerrainFixture.Room(0, Tid.Chasm);
+            for (int y = 3; y <= 5; y++) for (int x = 3; x <= 5; x++) f.Cells[y * 9 + x].Terrain = (byte)Tid.Chasm;
+            f.Overlays.Add(new TerrainOverlay { Id = 1, ClassName = "HiddenWell", TexturePath = "environment/custom_tiles/weak_floor.png", X = 4, Y = 4, W = 1, H = 1, Data = new short[] { 0 } });
+            float Top(bool well)
+            {
+                var g = new TerrainGrid();
+                f.Into(g);
+                if (!well) g.Overlays.Clear();
+                var mesher = new TerrainMesher(g, new TileAtlas(new TerrainFixture.Images()));
+                mesher.LevelChanged();
+                var mesh = new TerrainChunkMesh();
+                mesher.Build(mesh, 0, 0, 999, 999, WallStyle.Full);
+                float top = -99;
+                for (int i = 0; i < mesh.Solid.Count; i++)
+                {
+                    var p = mesh.Solid.Vertices[i].Position - new Vector3(4.5f, 0, -4.5f);
+                    if (Mathf.Abs(p.x) < .47f && Mathf.Abs(p.z) < .47f) top = Mathf.Max(top, p.y);
+                }
+                return top;
+            }
+            Assert.Less(Top(false), -2, "this check sees something else");
+            Assert.That(Top(true), Is.InRange(-1.25f, -.7f));
         }
 
         // FAILS IF: the banners of the vault or of the city boss contain the half transparent black shadow that the 2D pictures have

@@ -23,6 +23,19 @@ UNITY_INSTANCING_BUFFER_START(Actor)
 UNITY_INSTANCING_BUFFER_END(Actor)
 #define ACTOR(name) UNITY_ACCESS_INSTANCED_PROP(Actor, name)
 
+#ifdef _PARTS
+// One 3x4 matrix for each moving part of the solid (see Rig.cs); the part of a vertex is in the w of its normal.
+float4 _Parts[144];
+void MoveParts(inout float3 p, inout half4 n) {
+	int k = (int)(n.w * 127.0 + 0.5) * 3;
+	float4 v = float4(p, 1); half3 m = n.xyz;
+	p = float3(dot(_Parts[k], v), dot(_Parts[k + 1], v), dot(_Parts[k + 2], v));
+	n.xyz = half3(dot(_Parts[k].xyz, m), dot(_Parts[k + 1].xyz, m), dot(_Parts[k + 2].xyz, m));
+}
+#else
+void MoveParts(inout float3 p, inout half4 n) {}
+#endif
+
 struct ActorIn {
 	float4 p : POSITION;
 	half4 n : NORMAL;
@@ -46,8 +59,9 @@ ActorOut ActorVert(ActorIn i) {
 	UNITY_SETUP_INSTANCE_ID(i);
 	UNITY_TRANSFER_INSTANCE_ID(i, o);
 	UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+	MoveParts(i.p.xyz, i.n);
 	float3 w = TransformObjectToWorld(i.p.xyz);
-	half3 n = normalize(TransformObjectToWorldNormal(i.n.xyz));
+	half3 n = SafeNormalize(TransformObjectToWorldNormal(i.n.xyz, false));
 	o.p = TransformWorldToHClip(w);
 	o.uv = lerp(i.uv0, i.uv1, ACTOR(_Away));
 	half3 light = max(SampleSH(n), 0) + WrapLight(GetMainLight(), n);
@@ -58,7 +72,11 @@ ActorOut ActorVert(ActorIn i) {
 	// The 2D game never hides a visible creature in the dark: keep a little light everywhere, with the shape still readable.
 	half shape = 0.22h + 0.1h * n.y;
 	light += shape * saturate(1.0h - light);
-	light = lerp(min(light, 1.6h), half3(1, 1, 1), (half)ACTOR(_Glow));
+	// The player's own light is at his head: a body in the next cell gets far more than it can show, and everything pale would become
+	// one white patch. So the light levels off from 0.75 on and never passes about 1.05, with its hue kept.
+	half most = max(max(light.r, light.g), max(light.b, 0.01h));
+	if (most > 0.75h) light *= (0.75h + 0.3h * (1.0h - exp(-min((most - 0.75h) / 0.3h, 10.0h)))) / most;
+	light = lerp(light, half3(1, 1, 1), (half)ACTOR(_Glow));
 	half seen = (half)ACTOR(_Fog);
 	half3 v = normalize(GetWorldSpaceViewDir(w));
 	half edge = 1.0h - saturate(dot(n, v));

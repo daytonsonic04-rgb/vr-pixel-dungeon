@@ -35,6 +35,11 @@ public final class QuestTiles {
 		return WALL[terrain & 0xFF];
 	}
 
+	/** the tile of a stair or ladder, without what special rooms draw over it */
+	public static int way( int terrain ) {
+		return DungeonTileSheet.directVisuals.get( terrain == Terrain.ENTRANCE_SP ? Terrain.ENTRANCE : terrain, -1 );
+	}
+
 	public static byte[] variance() {
 		return DungeonTileSheet.tileVariance;
 	}

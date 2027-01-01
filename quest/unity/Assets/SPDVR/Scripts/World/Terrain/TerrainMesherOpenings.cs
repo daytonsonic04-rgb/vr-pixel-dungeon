@@ -158,8 +158,17 @@ namespace SPDVR.World
             }
             else
             {
-                r.Emit(solid, f, One);
-                r.Emit(solid, new Frame(f.O, -f.X, f.Y, -f.Z), One);
+                if (t == Tid.CrystalDoor)
+                {
+                    // One sees through it into the room, as in the game.
+                    Glass(r, f);
+                    Glass(r, new Frame(f.O, -f.X, f.Y, -f.Z));
+                }
+                else
+                {
+                    r.Emit(solid, f, One);
+                    r.Emit(solid, new Frame(f.O, -f.X, f.Y, -f.Z), One);
+                }
                 if (t == Tid.HeroLockedDoor)
                 {
                     // Sealed by the skeleton key: a bone bar across both sides.
@@ -187,6 +196,19 @@ namespace SPDVR.World
             solid.Rect(new Frame(f.P(-.5f, 1, -.5f), f.X, f.Z, -f.Y), 0, 0, 16, 16, 0, new Tex(plain, 0, 0), G(.38f), G(.38f));
             if (style == WallStyle.Full)
                 solid.Rect(FloorFrame(x, y, wallH), 0, 0, 16, 16, 0, new Tex(S(Sheet.RaisedWall), 0, 0), One, One);
+        }
+
+        /// <summary>A leaf of crystal: clearest where the picture has its holes, and its lock a little denser than the rest.</summary>
+        void Glass(Relief r, Frame f)
+        {
+            for (int i = 0; i < r.Verts.Length; i++)
+            {
+                var v = r.Verts[i];
+                float z = v.P.z * 16;
+                var tint = One;
+                tint.a = (byte)(z < 1.2f ? 50 : z < 2 ? 105 : 140);
+                blend.Vertex(f.P(v.P.x, v.P.y, v.P.z), f.D(v.N.x, v.N.y, v.N.z), v.U, v.Tv, v.Slice, TerrainMeshBuffer.Mul(tint, v.Shade), v.Emit);
+            }
         }
 
         /// <summary>One side of a door leaf. Its frame origin is the middle of the threshold.</summary>

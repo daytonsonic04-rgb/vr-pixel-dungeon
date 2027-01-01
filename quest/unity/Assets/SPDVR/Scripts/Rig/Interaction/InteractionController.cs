@@ -18,6 +18,8 @@ public interface IUiControls {
 	bool OnPanel(Hand hand);
 	/// The hand's stick scrolls a panel.
 	bool UsesStick(Hand hand);
+	/// Turns him where there is no dungeon around him, only a menu.
+	void TurnInMenu(float degrees);
 	/// Closes a panel of the VR client itself, or a menu that the game would not close. False when there was none.
 	bool Back();
 	/// The trigger was pulled beside all panels. True when that closed one of those named at Back, or when one is open
@@ -59,12 +61,35 @@ public sealed class InteractionView {
 /// what we know of the hero may be old, and the original itself turns a click at the wrong moment into "stop".
 /// It knows neither the engine's scene nor the device.
 public sealed class InteractionController {
-	const float SearchHold = 0.45f, RecentreHold = 0.6f;
+	const float LongPress = 0.45f, RecentreHold = 0.6f;
 	const float WindowSettle = 0.3f; // a window that has just opened is not closed by a click meant for the dungeon
 	const float SwingLatch = 0.25f, SwingTriggerGap = 0.4f;
 	const float ThrowWindUp = 0.13f; // s
 	const float TurnEngage = 0.7f, TurnRelease = 0.4f;
-	const float PickupReach = 0.65f; // m
+	const float StickMiddle = 0.25f;     // below the least push that turns or zooms
+	// a hand that merely holds the controller reaches about half of the grip's way
+	const float SqueezePress = 0.75f, SqueezeRelease = 0.45f;
+	/// A squeeze counts once the hand has stayed calm this long, so that one that begins a blow does not.
+	const float SqueezeSettle = 0.12f;
+	const float HandFast = 0.9f, AfterFast = 0.3f, AfterBlow = 0.6f; // m/s, s, s
+	/// On the tabletop: a squeeze that is shorter and moves less examines, any other one drags the model.
+	const float QuickSqueeze = 0.25f, QuickReach = 0.02f; // s, m
+	/// How long a blow that had to end an examination first waits for the game.
+	const float SwingLatchOver = 0.5f;
+	/// On the tabletop: grips that close within this time of each other move the model together, whichever comes first.
+	const float BothGrips = 0.25f;
+	/// So long the stick must be back in the middle before the item it chose is used.
+	const float TiltSettle = 0.05f;
+	/// A press can give way for a moment while the thumb tilts the stick: one that comes again so soon is the same one.
+	const float SamePress = 0.1f;
+	/// A stick that has been pushed for longer than this was turning or zooming, and its press a mistake.
+	const float Turning = 0.2f;
+	/// What is pressed when a controller is found again was pressed before.
+	const float FoundSettle = 0.1f;
+	/// How long the game may take to end a selection.
+	const float LeaveLimit = 0.6f;
+	/// In place of a mouse button: pointed at with what is in the hand, and the trigger pulled.
+	public const int Pointed = 3;
 	enum Press { None, Aim, Done }
 
 	readonly IGameInput game;
@@ -88,11 +113,25 @@ public sealed class InteractionController {
 	int locked = -1;                     // cell aimed at while the trigger is held
 	int latchedChar = -1, latchedRock = -1;
 	bool bagKey, selfAsked;
-	bool gripPicked;                     // this press of the weapon hand's grip picked something up: no blow until it is let go
+	int cellAsked = -1;
+	float letGoAt = -1;                  // when the stick came back to the middle with an item of the wheel chosen
+	float restedAt = -10;                // when it was last not pushed
+	float heldAt = -10;                  // when the weapon hand's stick was last pressed in
+	float offLostAt = -10;
+	float lostAt = -10;                  // when the weapon hand was last not tracked
+	int nextSlot = -1;                   // to be used once the game has left the selection it is in
+	int aimedSlot = -1;                  // the quickslot whose item asks for a target
+	float slotAt = -10, leftAt = -10, nextAt = -10; // when a slot was used, the game was told to leave its selection, nextSlot was chosen
+	bool wasDiorama;
+	bool stickSpent;                     // the weapon hand's stick was pressed in: no turning before it was back in the middle
+	Vector3 squeezedAt;                  // where the weapon hand was when its grip closed
+	bool dragging;                       // that squeeze moves the model
+	float lastFast = -10, lastBlow = -10, examineUndone = -10;
 	float windowSince = -1;
 	float latchedAt = -10;
 	bool examine;
 	float examineAsked = -10;
+	uint examineTick;
 	Vector3 aim;                         // filtered pointing direction, tracking space
 	Pick lastHover;
 	Hand weapon = Hand.Right, other = Hand.Left;
@@ -113,18 +152,22 @@ public sealed class InteractionController {
 		stepper.RequireRelease();
 		swings.Reset(); thrower.Reset(); hover.Clear(); path.Clear();
 		Wheel.Close(); Rig.EndGrab();
-		latchedChar = latchedRock = -1; locked = -1; twoHandGrab = false; selfAsked = false; gripPicked = false;
+		latchedChar = latchedRock = -1; locked = -1; twoHandGrab = false; selfAsked = false; cellAsked = -1; dragging = false;
+		nextSlot = -1; letGoAt = -1;
 	}
 
 	/// The button for the hero's own cell, on a panel, was pressed. Carried out with the next Tick.
 	public void AskSelf() { selfAsked = true; }
+
+	/// A direction icon was pressed: the same as a click on that cell of the map. Carried out with the next Tick.
+	public void AskCell(int cell) { cellAsked = cell; }
 
 	public void Tick(InputFrame f, InteractionWorld w, IUiControls ui) {
 		float now = f.Time;
 		weapon = settings.LeftHanded ? Hand.Left : Hand.Right;
 		other = settings.LeftHanded ? Hand.Right : Hand.Left;
 		HandInput hand = settings.LeftHanded ? f.Left : f.Right, off = settings.LeftHanded ? f.Right : f.Left;
-		trigger.Update(hand.Trigger, now); grip.Update(hand.Grip, now);
+		trigger.Update(hand.Trigger, now); grip.Update(hand.Grip, now, SqueezePress, SqueezeRelease);
 		offTrigger.Update(off.Trigger, now); offGrip.Update(off.Grip, now);
 		primary.Update(hand.Primary, now); secondary.Update(hand.Secondary, now); stick.Update(hand.StickClick, now);
 		offPrimary.Update(off.Primary, now); offSecondary.Update(off.Secondary, now); offStick.Update(off.StickClick, now);
@@ -138,10 +181,14 @@ public sealed class InteractionController {
 		// they come back: what is still held then was pressed before
 		bool nowBlind = !hand.Tracked && !off.Tracked;
 		if (nowBlind != blind) { blind = nowBlind; ResetGestures(); }
-		if (w.Targeting && !wasTargeting) { stepper.RequireRelease(); latchedChar = latchedRock = -1; Haptics.Both(Pulse.Select); }
+		if (w.Targeting && !wasTargeting) { stepper.RequireRelease(); if (!examine) latchedChar = latchedRock = -1; Haptics.Both(Pulse.Select); }
+		if (w.Targeting != wasTargeting) { leftAt = -10; if (!w.Targeting || now - slotAt > 1) aimedSlot = -1; }
 		wasTargeting = w.Targeting;
-		if (examine && !w.Targeting && now - examineAsked > 0.6f) examine = false;
-		if (w.WindowOpen) { Wheel.Close(); latchedChar = latchedRock = -1; if (windowSince < 0) windowSince = now; } else windowSince = -1;
+		// a game that stands still has not seen it yet
+		if (examine && !w.Targeting && now - examineAsked > 0.6f && w.Tick - examineTick > 20) examine = false;
+		if (!hand.Tracked) lostAt = now;
+		if (!off.Tracked) offLostAt = now;
+		if (w.WindowOpen) { Wheel.Close(); nextSlot = -1; latchedChar = latchedRock = -1; if (windowSince < 0) windowSince = now; } else windowSince = -1;
 
 		if (w.InGame) Rig.Update(w, settings, f.HeadPosition, f.HeadRotation, now, f.DeltaTime);
 		if (Rig.Travelling) Rig.TrackHead(f.HeadPosition, f.HeadRotation);
@@ -151,8 +198,14 @@ public sealed class InteractionController {
 		Point(f, w, ui, hand);
 
 		if (selfAsked) { selfAsked = false; ClickSelf(w, now); }
+		if (cellAsked >= 0) {
+			int asked = cellAsked; cellAsked = -1;
+			if (w.InGame && !w.WindowOpen && w.Valid(asked)) { if (press == Press.Aim) press = Press.Done; Click(w, asked, now); }
+		}
 		BackAndMenu(w, ui, now);
+		NextSlot(w, now);
 		Grips(f, w, ui, hand, off, now);
+		ItemWheel(f, w, hand, now);
 		Triggers(w, ui, hand, eye, now);
 		Buttons(f, w, ui, now);
 		Sticks(f, w, ui, hand, off, heading, now);
@@ -174,24 +227,31 @@ public sealed class InteractionController {
 	/// Tells the game to stop what it does or selects. While the hero is busy the original takes a click on any cell
 	/// for that; the one sent here also does nothing if he became ready in the meantime. "back" would then, or during
 	/// an attack, open the menu, so it is only used to leave a selection.
-	void Interrupt(InteractionWorld w) {
+	void Interrupt(InteractionWorld w, float now) {
 		int cell = w.Targeting ? -1 : w.InertCell();
-		if (cell >= 0) game.HandleCell(cell); else game.TapAction("back");
+		nextSlot = -1;
+		if (cell >= 0) game.HandleCell(cell);
+		else if (!w.Targeting || now - leftAt > LeaveLimit) { // a second "back" before the answer to the first would open the menu
+			game.TapAction("back");
+			if (w.Targeting) leftAt = now;
+		}
 		examine = false; latchedChar = latchedRock = -1;
 		Haptics.Play(Pulse.Select, true);
 	}
 	/// Stops walking, resting or searching. True when there was something to stop.
 	bool Stopped(InteractionWorld w, float now) {
 		if (!Gate.Interruptible(w, now)) return false;
-		Interrupt(w);
+		Interrupt(w, now);
 		return true;
 	}
 
 	/// A click on a cell, sent whatever we think of the hero's readiness; see the class comment.
 	void Click(InteractionWorld w, int cell, float now) {
 		Haptics.Play(w.Ready ? Pulse.Action : Pulse.Select, true);
-		game.HandleCell(cell);
-		examine = false;
+		// with a wand in the hand the game asks before it shoots at an enemy; a blow, which sends a plain click, is never asked about
+		int there = w.CharAt(cell);
+		game.HandleCell(cell, there >= 0 && w.Chars[there].Kind == CharKind.Enemy ? Pointed : 0);
+		examine = false; nextSlot = -1;
 		Sent(w, now);
 	}
 
@@ -220,10 +280,15 @@ public sealed class InteractionController {
 		if (!w.InGame || w.WindowOpen || press != Press.Aim && ui.Blocks(weapon)) { hover.Clear(); return; }
 
 		Vector3 origin = Rig.Pose.TrackingToRoot(from), dir = Rig.Pose.DirToRoot(aim);
+		Vector3 hands = origin;
 		if (Rig.Mode == ViewMode.FirstPerson && w.BlocksHead(Mathf.FloorToInt(origin.x), Mathf.FloorToInt(-origin.z))
 			&& origin.y < w.WallHeight)
 			origin = Rig.Pose.TrackingToRoot(f.HeadPosition); // a hand pushed into a wall must not reach behind it
-		Pick p = CellPicker.Cast(w, origin, dir, Rig.Mode == ViewMode.Diorama);
+		Pick p = CellPicker.Cast(w, origin, dir, Rig.Mode == ViewMode.Diorama, Rig.Mode == ViewMode.FirstPerson && !examine);
+		if (Rig.Mode == ViewMode.FirstPerson && (hands != origin || p.Kind == PickKind.Wall || p.Kind == PickKind.Door || p.Kind == PickKind.Object)) {
+			Pick past = CellPicker.CastPastWalls(w, hands, dir);
+			if (past.Hit) p = past;
+		}
 		hover.Add(w, p, f.Time);
 		Pick c = hover.Current;
 		View.RayEnd = Rig.Pose.WorldToTracking(Rig.Pose.RootToWorld(p.Point));
@@ -244,21 +309,22 @@ public sealed class InteractionController {
 
 	void BackAndMenu(InteractionWorld w, IUiControls ui, float now) {
 		if (menu.Down) {
-			if (Wheel.Open) { Wheel.Close(); offGrip.State.Used = true; }
+			if (Wheel.Open) CloseWheel();
 			else if (!ui.Back()) { game.TapAction("back"); examine = false; }
 			Haptics.Play(Pulse.Select, settings.LeftHanded);
 		}
 		if (!secondary.Down) return;
-		if (Wheel.Open) { Wheel.Close(); offGrip.State.Used = true; return; }
+		if (Wheel.Open) { CloseWheel(); return; }
 		if (ui.Back()) { Haptics.Play(Pulse.Select, true); return; }
 		if (w.Dark && !w.GameWindow) { Haptics.Play(Pulse.Refused, true); return; } // "back" would open the game's menu
 		if (!w.InGame || w.WindowOpen) { game.TapAction("back"); Haptics.Play(Pulse.Select, true); return; }
 		if (w.Targeting) {
 			if (press == Press.Aim) press = Press.Done;
-			Interrupt(w);
+			Interrupt(w, now);
 			return;
 		}
 		if (w.ChoosingItem) { game.TapAction("back"); Haptics.Play(Pulse.Select, true); return; }
+		if (w.WandAsks) { Interrupt(w, now); return; } // do not shoot after all
 		if (Stopped(w, now)) return;
 		Haptics.Play(Pulse.Refused, true);
 	}
@@ -266,47 +332,51 @@ public sealed class InteractionController {
 	void Buttons(InputFrame f, InteractionWorld w, IUiControls ui, float now) {
 		bool playing = w.InGame && !w.WindowOpen && !Wheel.Open && press != Press.Aim;
 
-		// wait or, held, search
-		if (primary.Down && playing && w.Targeting && !examine) { primary.Used = true; Interrupt(w); }
-		if (primary.Down && !primary.Used && (!playing || Stopped(w, now))) primary.Used = true;
-		if (!primary.Used && primary.HeldFor(now) >= SearchHold) {
-			primary.Used = true;
-			if (playing && MayAct(w)) {
-				// the first press starts examining, the next one searches, as in the original
-				if (!w.Targeting) game.TapAction("examine");
-				game.TapAction("examine");
-				examine = false;
-				Sent(w, now); Haptics.Play(Pulse.Action, true);
-			}
+		// wait one turn
+		if (primary.Down && playing && now - lostAt >= FoundSettle && !Stopped(w, now)) {
+			if (w.Targeting) Interrupt(w, now);
+			else if (MayAct(w, false)) { game.TapAction("wait"); Sent(w, now); Haptics.Play(Pulse.Select, true); }
 		}
-		if (primary.Up && !primary.Used) {
-			primary.Used = true;
-			if (w.Targeting) Interrupt(w);
-			else if (playing && MayAct(w)) { game.TapAction("wait"); Sent(w, now); Haptics.Play(Pulse.Select, true); }
+
+		// the long wait, until healed: the other hand's grip, when it opens or has been closed for a moment, so that on the tabletop
+		// both grips together can still take hold of the model
+		ref Button rest = ref offGrip.State;
+		if (rest.Down && playing && w.Targeting && !examine) { rest.Used = true; Interrupt(w, now); }
+		if (rest.Down && !rest.Used && (!playing || now - offLostAt < FoundSettle || Stopped(w, now))) rest.Used = true;
+		if (now == offLostAt) rest.Used = true; // a controller that is lost lets go of everything
+		if (!rest.Used && (rest.Up || rest.HeldFor(now) >= LongPress)) {
+			rest.Used = true;
+			if (w.Targeting) Interrupt(w, now);
+			else if (playing && MayAct(w, false)) { game.TapAction("rest"); Sent(w, now); Haptics.Play(Pulse.Select, false); }
 		}
 
 		// inventory or, held, the quick bag: the game itself tells them apart by how long its key is down
 		if (offPrimary.Down) {
 			if (w.InGame && w.GameWindow) game.TapAction("inventory"); // closes an open bag
 			else if (!playing || Stopped(w, now)) { }
-			else if (w.Targeting) Interrupt(w);
+			else if (w.Targeting) Interrupt(w, now);
 			else if (MayAct(w, false)) { game.GameAction("inventory", true); bagKey = true; Sent(w, now); Haptics.Play(Pulse.Select, false); }
 		} else if (bagKey && !offPrimary.Held) { game.GameAction("inventory", false); bagKey = false; }
 
-		// rest until healed
-		if (offSecondary.Down && playing && !Stopped(w, now)) {
-			if (w.Targeting) Interrupt(w);
-			else if (MayAct(w, false)) { game.TapAction("rest"); Sent(w, now); Haptics.Play(Pulse.Select, false); }
-		}
-
-		// examine
-		if (stick.Down && playing && !Stopped(w, now)) {
-			if (w.Targeting) Interrupt(w);
-			else if (MayAct(w)) {
+		// examine or, held, search, as the original's magnifying glass
+		ref Button look = ref offSecondary;
+		if (look.Down && (!playing || now - offLostAt < FoundSettle || Stopped(w, now))) look.Used = true;
+		if (now == offLostAt) look.Used = true;
+		if (!look.Used && look.HeldFor(now) >= LongPress) {
+			look.Used = true;
+			if (w.Targeting && !examine) Interrupt(w, now);
+			else if (playing && MayAct(w, false)) {
+				// the first press starts examining, the next one searches, as in the original
+				if (!w.Targeting) game.TapAction("examine");
 				game.TapAction("examine");
-				examine = true; examineAsked = now;
-				Sent(w, now); Haptics.Play(Pulse.Select, true);
+				examine = false;
+				Sent(w, now); Haptics.Play(Pulse.Action, false);
 			}
+		}
+		if (look.Up && !look.Used) {
+			look.Used = true;
+			if (w.Targeting) Interrupt(w, now);
+			else Examine(w, now, false);
 		}
 
 		// view mode or, held, recentre
@@ -344,7 +414,7 @@ public sealed class InteractionController {
 			else {
 				int cell = ClickCell(w, hover.BeforeTrigger(w, now));
 				if (cell >= 0) Click(w, cell, now);
-				else if (!w.Ready) Interrupt(w);
+				else if (!w.Ready) Interrupt(w, now);
 				else Haptics.Play(Pulse.Refused, true);
 			}
 		}
@@ -373,13 +443,8 @@ public sealed class InteractionController {
 
 		// the other trigger is the right mouse button for the cell the ray points at
 		if (offTrigger.State.Down) {
-			if (Wheel.Open) {
-				if (Wheel.Selected >= 0 && Wheel.Selected < w.QuickSlotCount && MayAct(w, false)) {
-					game.QuickSlot(Wheel.Selected, true);
-					Sent(w, now);
-				}
-				Wheel.Close(); offGrip.State.Used = true;
-			} else if (w.InGame && !w.WindowOpen && !ui.Blocks(other) && !w.Targeting && press == Press.None) {
+			if (Wheel.Open) { } // that one only uses things
+			else if (w.InGame && !w.WindowOpen && !ui.Blocks(other) && !w.Targeting && press == Press.None) {
 				Pick p = hover.BeforeTrigger(w, now);
 				if (p.Hit && p.Kind != PickKind.Unknown) {
 					game.HandleCell(p.Cell, 1);
@@ -389,110 +454,134 @@ public sealed class InteractionController {
 		}
 	}
 
-	// ---- grips: pick up, wheel, moving the model
-
-	bool HeapInReach(InteractionWorld w, in HandInput hand, float reach) {
-		if (!hand.Tracked || Rig.Mode != ViewMode.FirstPerson || !w.Valid(w.HeroCell) || !w.HeapAt(w.HeroCell)) return false;
-		// a pedestal raises the player as well; water does not lower him (see HeroPosition)
-		Vector3 ground = w.Centre(w.HeroCell);
-		ground.y = Mathf.Max(0, w.FloorAt(w.HeroCell));
-		Vector3 p = Rig.Pose.TrackingToWorld(hand.Position) - Rig.Pose.RootToWorld(ground);
-		// things lie on the floor; reaching down past the knee is enough, so that nobody has to kneel
-		return Geo.Flat(p).magnitude < reach && p.y < 0.75f;
-	}
-
-	void PickUp(InteractionWorld w, bool weaponHand, float now) {
-		if (!MayAct(w, weaponHand)) return;
-		game.PickUp();
-		if (weaponHand) gripPicked = true;
-		Sent(w, now); Haptics.Play(Pulse.Action, weaponHand);
-	}
+	// ---- grips: examine, moving the model; the long wait is in Buttons
 
 	void Grips(InputFrame f, InteractionWorld w, IUiControls ui, in HandInput hand, in HandInput off, float now) {
 		bool playing = w.InGame && !w.WindowOpen;
 		bool diorama = Rig.Mode == ViewMode.Diorama;
 
-		if (!grip.State.Held) gripPicked = false;
+		if (swings.Speed > HandFast) lastFast = now;
+		if (diorama != wasDiorama) { wasDiorama = diorama; if (!grip.State.Down) grip.State.Used = true; } // it held the model, or nothing
 		if (grip.State.Down) {
-			if (!playing || Wheel.Open) grip.State.Used = true;
-			else if (!diorama) {
-				grip.State.Used = true;
-				Pick at = hover.Current;
-				if (!w.Targeting && press == Press.None
-					&& (HeapInReach(w, hand, PickupReach) || at.Kind == PickKind.Heap && at.Cell == w.HeroCell))
-					PickUp(w, true, now);
-			}
+			squeezedAt = hand.Position; dragging = false;
+			if (!playing || now - lostAt < FoundSettle) grip.State.Used = true;
+			// this one closes later, as it asks for a firmer squeeze
+			else if (diorama && offGrip.State.Held && now - offGrip.State.Since < BothGrips) { offGrip.State.Used = true; twoHandGrab = true; }
+			else if (Wheel.Open) grip.State.Used = true;
 		}
 		if (offGrip.State.Down) {
-			if (!playing) offGrip.State.Used = true;
-			else if (diorama && grip.State.Held && !grip.State.Used) twoHandGrab = true;
-			else if (!w.Targeting && HeapInReach(w, off, PickupReach * 0.75f)) { offGrip.State.Used = true; PickUp(w, false, now); }
-			else if (off.Tracked && press != Press.Aim) {
-				Wheel.Show(off, f.HeadPosition, w.QuickSlotCount);
-				Haptics.Play(Pulse.Select, false);
-			}
+			if (!playing || Wheel.Open) offGrip.State.Used = true;
+			else if (diorama && grip.State.Held && !grip.State.Used) offGrip.State.Used = twoHandGrab = true;
 		}
 		if (!offGrip.State.Held) twoHandGrab = false;
 
-		if (diorama && playing && grip.State.Held && !grip.State.Used && hand.Tracked)
-			Rig.Grab(hand.Position, twoHandGrab && off.Tracked, off.Position);
-		else if (Rig.Grabbing) Rig.EndGrab();
+		if (diorama && playing && grip.State.Held && !grip.State.Used && hand.Tracked) {
+			// until it is clear that this is no quick squeeze the model stays: moving it ends its following of the hero
+			if (twoHandGrab || now - grip.State.Since >= QuickSqueeze || (hand.Position - squeezedAt).magnitude > QuickReach) dragging = true;
+			if (dragging) Rig.Grab(hand.Position, twoHandGrab && off.Tracked, off.Position);
+		} else if (Rig.Grabbing) Rig.EndGrab();
 
-		if (Wheel.Open) {
-			if (Wheel.Aim(off) && Wheel.Selected >= 0) Haptics.Play(Pulse.Hover, false);
-			if (!offGrip.State.Held) {
-				int pick = Wheel.Selected;
-				Wheel.Close();
-				if (pick >= 0 && playing) UseWheel(f, w, ui, pick, now);
-			}
+		if (!grip.State.Used && (grip.State.Held || grip.State.Up)) {
+			if (diorama) { if (grip.State.Up) { grip.State.Used = true; if (!dragging && hand.Tracked) Examine(w, now); } }
+			// hands close hard around a weapon that strikes: that is no wish to look at something
+			else if (now - lastFast < AfterFast || now - lastBlow < AfterBlow || !hand.Tracked) grip.State.Used = true;
+			else if (grip.State.Up || now - grip.State.Since >= SqueezeSettle) { grip.State.Used = true; Examine(w, now); }
 		}
 	}
 
-	void UseWheel(InputFrame f, InteractionWorld w, IUiControls ui, int pick, float now) {
-		if (pick < w.QuickSlotCount) {
-			if (!MayAct(w, false)) return;
-			game.QuickSlot(pick);
-			Sent(w, now); Haptics.Play(Pulse.Action, false);
-			return;
+	/// Starts examining, or ends it. A squeeze while something else is aimed means nothing: throwing closes the hand too.
+	void Examine(InteractionWorld w, float now, bool byWeapon = true) {
+		if (!w.InGame || w.WindowOpen || Wheel.Open || press != Press.None) return;
+		if (w.Targeting) { if (examine) Interrupt(w, now); return; }
+		if (Stopped(w, now) || !MayAct(w)) return;
+		game.TapAction("examine");
+		examine = true; examineAsked = now; examineTick = w.Tick;
+		Sent(w, now); Haptics.Play(Pulse.Select, byWeapon);
+	}
+
+	/// The weapon hand's stick, pressed in once: the quickslots alone, until something is chosen. Tilting chooses, letting the
+	/// stick go back to the middle uses. Another press closes it.
+	void ItemWheel(InputFrame f, InteractionWorld w, in HandInput hand, float now) {
+		bool playing = w.InGame && !w.WindowOpen;
+		bool open = Wheel.Open, same = now - heldAt < SamePress;
+		if (stick.Held) heldAt = now;
+		if (hand.Stick.magnitude < QuickWheel.StickEngage) restedAt = now;
+		if (stick.Down && open) {
+			if (!same && !Wheel.Tilted) { CloseWheel(); Haptics.Play(Pulse.Select, true); return; }
+		} else if (stick.Down) {
+			// a thumb that is turning or zooming did not mean it: the wheel would stay, and the next turn use something
+			stick.Used = same || !playing || Wheel.Open || press == Press.Aim || now - lostAt < FoundSettle || now - restedAt > Turning;
+			if (!stick.Used) {
+				Stopped(w, now); // and it opens all the same: in a fight the hero is often busy for a moment
+				Wheel.ShowItems(hand, f.HeadPosition, f.HeadRotation, w.QuickSlotCount);
+				Haptics.Play(Pulse.Select, true);
+			}
 		}
-		QuickWheel.Entry e = QuickWheel.Outer[pick - w.QuickSlotCount];
-		if (e.Action == QuickWheel.OpenSettings) { ui.OpenSettings(); return; }
-		if (e.Action == QuickWheel.OpenControls) { ui.OpenControls(); return; }
-		if (e.Action == QuickWheel.OnSelf) { ClickSelf(w, now); return; }
-		if (e.Action == QuickWheel.Recentre) { Rig.Recentre(f.HeadPosition, f.HeadRotation, settings); ui.Recentre(); return; }
-		if (e.NeedsReady && !MayAct(w, false)) return;
-		game.TapAction(e.Action);
-		if (e.NeedsReady) Sent(w, now);
-		Haptics.Play(Pulse.Select, false);
+		if (!Wheel.Open) { letGoAt = -1; return; }
+		if (!hand.Tracked) { Wheel.Close(); return; } // a controller that is lost lets go of everything
+		if (Wheel.Tilt(hand.Stick) && Wheel.Selected >= 0) Haptics.Play(Pulse.Hover, true);
+		if (Wheel.Tilted || Wheel.Selected < 0) { letGoAt = -1; return; }
+		if (letGoAt < 0) letGoAt = now;
+		if (now - letGoAt < TiltSettle) return;
+		int pick = Wheel.Selected;
+		Wheel.Close();
+		if (pick >= 0 && playing) UseSlot(w, pick, true, now);
+	}
+
+	/// Without using anything. The button that opened it does nothing more.
+	void CloseWheel() {
+		stick.Used = true;
+		Wheel.Close();
+	}
+
+	/// While the game waits for a cell, a slot would only end that and use nothing; so that is ended first. The slot being
+	/// aimed is the exception: used again it takes the last target.
+	void UseSlot(InteractionWorld w, int slot, bool weaponHand, float now) {
+		if (!MayAct(w, weaponHand)) return;
+		if (w.Targeting && (examine || slot != aimedSlot)) { Interrupt(w, now); nextSlot = slot; nextAt = now; return; }
+		game.QuickSlot(slot);
+		aimedSlot = slot; slotAt = now;
+		examine = false; // what it asks for now is a target
+		Sent(w, now); Haptics.Play(Pulse.Action, weaponHand);
+	}
+
+	void NextSlot(InteractionWorld w, float now) {
+		if (nextSlot < 0) return;
+		if (now - nextAt > LeaveLimit) { nextSlot = -1; Haptics.Play(Pulse.Refused, true); return; }
+		if (w.Targeting || !Gate.Open(w)) return;
+		int slot = nextSlot;
+		nextSlot = -1;
+		UseSlot(w, slot, true, now);
 	}
 
 	// ---- sticks
 
 	void Sticks(InputFrame f, InteractionWorld w, IUiControls ui, in HandInput hand, in HandInput off, float heading, float now) {
 		// stepping
-		if (!w.InGame || w.WindowOpen || Wheel.Open || press == Press.Aim || ui.UsesStick(other)) stepper.RequireRelease();
-		bool may = Gate.Open(w) && !w.Targeting && !Wheel.Open && !Rig.Travelling;
+		if (!w.InGame || w.WindowOpen && !w.MayWalk || Wheel.Open || press == Press.Aim || ui.UsesStick(other) && !w.MayWalk) stepper.RequireRelease();
+		bool may = Gate.Open(w, true) && !w.Targeting && !Wheel.Open && !Rig.Travelling;
 		Vector2 move = off.Tracked ? off.Stick : Vector2.zero;
 		bool step = stepper.Update(w, move, heading, now, settings.StepRepeat, may, out int dx, out int dy);
 		if (stepper.Pushed) {
-			if (w.Targeting) { Interrupt(w); stepper.RequireRelease(); step = false; }
+			if (w.Targeting) { Interrupt(w, now); stepper.RequireRelease(); step = false; }
 			else if (!w.Ready && Gate.BusyFor(now) > 0.3f) Stopped(w, now); // takes over from walking or resting
 		}
 		if (step && may) { game.Step(dx, dy); Sent(w, now); }
 
-		// turning, and zooming the model. A resting hand often points at the inventory pane: without a window
-		// a sideways push there still turns.
+		// Turning, and zooming the model. A sideways push turns everywhere, in every menu too: what scrolls does so up and down.
 		bool scrolls = ui.UsesStick(weapon);
-		Vector2 s = hand.Tracked && !(scrolls && w.WindowOpen) ? hand.Stick : Vector2.zero;
+		if (stick.Held || Wheel.Open) stickSpent = true; else if (hand.Stick.magnitude < StickMiddle) stickSpent = false;
+		Vector2 s = hand.Tracked && !stickSpent ? hand.Stick : Vector2.zero;
 		float ax = Mathf.Abs(s.x), ay = Mathf.Abs(s.y);
 		bool sideways = ax > ay;
-		if (w.InGame && sideways) {
-			if (settings.Turn == TurnMode.Smooth && Rig.Mode == ViewMode.FirstPerson) {
+		void Turn(float degrees, in InputFrame at, bool smooth) { if (w.InGame) Rig.Turn(degrees, at.HeadPosition, smooth); else ui.TurnInMenu(degrees); }
+		if (sideways) {
+			if (settings.Turn == TurnMode.Smooth && (!w.InGame || Rig.Mode == ViewMode.FirstPerson)) {
 				if (ax > 0.25f)
-					Rig.Turn(Mathf.Sign(s.x) * (ax - 0.25f) / 0.75f * settings.SmoothTurnSpeed * f.DeltaTime, f.HeadPosition, true);
+					Turn(Mathf.Sign(s.x) * (ax - 0.25f) / 0.75f * settings.SmoothTurnSpeed * f.DeltaTime, f, true);
 			} else if (!turned && ax >= TurnEngage) {
 				turned = true;
-				Rig.Turn(Mathf.Sign(s.x) * settings.SnapDegrees, f.HeadPosition, false);
+				Turn(Mathf.Sign(s.x) * settings.SnapDegrees, f, false);
 			}
 		}
 		if (ax < TurnRelease) turned = false;
@@ -506,8 +595,11 @@ public sealed class InteractionController {
 		bool blow = swings.Update(hand, f.HeadPosition, now, settings.SwingSpeed, out Swing swing);
 		// an ability of the weapon asks for its target: the blow itself may answer
 		bool ability = w.Targeting && w.Aim == AimKind.Melee && !examine;
-		bool allowed = settings.SwingToAttack && w.InGame && w.Alive && !w.WindowOpen && (!w.Targeting || ability) && !Wheel.Open
-			&& Rig.Mode == ViewMode.FirstPerson && press == Press.None && !trigger.State.Held && !gripPicked
+		// a hand that closes before it strikes has begun to examine: the blow ends that and lands
+		bool closed = examine && (grip.State.Held || now - examineAsked < AfterBlow) || now - examineUndone < SwingLatchOver;
+		if (blow) lastBlow = now;
+		bool allowed = settings.SwingToAttack && w.InGame && w.Alive && !w.WindowOpen && (!w.Targeting || ability || closed) && !Wheel.Open
+			&& Rig.Mode == ViewMode.FirstPerson && press == Press.None && !trigger.State.Held
 			&& now - trigger.State.Since > SwingTriggerGap;
 		if (!allowed) { latchedChar = latchedRock = -1; return; }
 		if (blow) {
@@ -517,7 +609,14 @@ public sealed class InteractionController {
 		}
 		if (latchedChar < 0 && latchedRock < 0) return;
 		// a blow that lands while the hero is still finishing the last one waits a moment for its turn
-		if (now - latchedAt > SwingLatch) { latchedChar = latchedRock = -1; return; }
+		if (now - latchedAt > (closed ? SwingLatchOver : SwingLatch)) { latchedChar = latchedRock = -1; return; }
+		if (w.Targeting && !ability) { // the game must not take the enemy's cell for the thing to examine
+			if (!examine) return;
+			int who = latchedChar, rock = latchedRock;
+			Interrupt(w, now);
+			latchedChar = who; latchedRock = rock; examineUndone = now;
+			return;
+		}
 		if (!Gate.Open(w)) return;
 		int cell = w.Mineable(latchedRock) && w.Adjacent(latchedRock, w.HeroCell) ? latchedRock : -1;
 		for (int i = 0; i < w.Chars.Count; i++)

@@ -180,6 +180,9 @@ public sealed class FxPainter {
 	/// Particles right before the eyes would be blocks that hide the enemy: they get smaller there.
 	float Near(Vector3 pos) => view.FirstPerson ? Mathf.Clamp((pos - view.Head).magnitude * 1.1f - 0.1f, 0.2f, 1) : 1;
 
+	/// Half the size of a particle, cells: so far its middle is from what it lies on.
+	float Half(VisualState v) => Mathf.Min(v.W * Px * (view.FirstPerson ? 0.3f : 0.48f), 0.2f);
+
 	const int FlameRgb = 0xEE7722;
 
 	void Pixel(VisualState v, FxTrack t, float fog, bool rich) {
@@ -193,7 +196,7 @@ public sealed class FxPainter {
 		}
 		if (v.W < 0.05f || v.H < 0.05f) return;
 		bool additive = v.Has(VisualFlags.Additive);
-		var pos = Placer.Place(v, t);
+		var pos = Placer.Outside(t, Placer.Place(v, t), Half(v));
 		int rgb = FxColor.Rgb(color);
 		if (additive) {
 			if (rgb == FlameRgb) {
@@ -228,7 +231,7 @@ public sealed class FxPainter {
 
 	void Speck(VisualState v, FxTrack t, float fog) {
 		var g = textures.Get(v.Frame.TexId);
-		var pos = Placer.Place(v, t);
+		var pos = Placer.Outside(t, Placer.Place(v, t), Half(v));
 		uint mul = FxColor.ScaleAlpha(v.Mul, fog);
 		if (t.Id.Sub == SpeckSheet.Steam) { Puff(v, t, pos, mul); return; }
 		float k = (view.FirstPerson ? 0.6f : 0.95f) * Near(pos);
@@ -307,7 +310,7 @@ public sealed class FxPainter {
 	}
 
 	void Bolt(Vector2 from, Vector2 to, VisualState v) {
-		Vector3 a = Placer.EndPoint(from.x, from.y), b = Placer.EndPoint(to.x, to.y);
+		Vector3 a = Placer.StartPoint(from.x, from.y), b = Placer.EndPoint(to.x, to.y);
 		float length = (b - a).magnitude;
 		if (length < 0.05f) return;
 		float alpha = (v.Mul & 255) / 255f;
@@ -385,7 +388,7 @@ public sealed class FxPainter {
 		if (g == null) return;
 		var pos = Placer.PlaceUpright(v, t);
 		var face = FxMath.Face(pos, view.Head);
-		pos -= face * new Vector3(0, 0, 0.35f); // in front of the body
+		pos = Placer.Outside(t, pos - face * new Vector3(0, 0, 0.35f), 0.02f, v.W * Px); // in front of the body
 		float k = t.Id.Kind == FxKind.Surprise ? 1.3f : 1;
 		batch.Add(FxShape.Picture, FxBlend.Normal, g.Tex, pos, face * FxMath.Roll(-v.Angle), new Vector3(v.W * Px * k, v.H * Px * k, 1), Uv(g, v), FxColor.ScaleAlpha(v.Mul, fog), v.Add);
 	}
@@ -396,6 +399,7 @@ public sealed class FxPainter {
 		var pos = Placer.PlaceUpright(v, t);
 		var c = Placer.Owner(t);
 		if (c != null) pos.y = FxPlacer.Top(c) + (c.Hp < c.Ht || c.Shield > 0 ? 0.36f : 0.26f) + 0.02f * Mathf.Sin(view.Time * 3 + t.Seed % 7);
+		pos = Placer.Outside(t, pos, 0.06f, v.W * Px); // one looks up at a giant, and his brow would hide it
 		float k = Px * Readable(pos, 0.5f);
 		batch.Add(FxShape.Cutout, FxBlend.Opaque, g.Tex, pos, FxMath.FaceYaw(pos, view.Head), new Vector3(v.W * k, v.H * k, 2 * k), Uv(g, v), v.Mul, v.Add, nearFade: false);
 	}
@@ -412,6 +416,7 @@ public sealed class FxPainter {
 		Vector3 pos; float side = 0;
 		if (t.Anchor == FxAnchor.Front) {
 			pos = Placer.Place(v, t);
+			pos = Placer.BeforeAll(pos, v.W * Px * Mathf.Min(Readable(pos, TextHeight), 0.2f));
 			side = (v.SmoothX - t.GroundX) * Px;
 		} else {
 			pos = Placer.PlaceUpright(v, t);
@@ -419,6 +424,7 @@ public sealed class FxPainter {
 				pos.y += 0.25f; // clear of the health bar, which is higher here than in 2D
 				Vector3 near = view.Head - pos; // before the ears, the bar and the "!": in 2D words are drawn over all of them
 				pos += near * Mathf.Min(0.35f / Mathf.Max(near.magnitude, 0.01f), 0.4f);
+				pos = Placer.Outside(t, pos, 0.02f, v.W * Px * Readable(pos, TextHeight));
 			}
 			side = Placer.SideOffset(v, t);
 		}
@@ -454,6 +460,7 @@ public sealed class FxPainter {
 		if (g == null) return;
 		bool front = t.Anchor == FxAnchor.Front;
 		var pos = front ? Placer.Place(v, t) : Placer.PlaceUpright(v, t);
+		if (!front) pos = Placer.Outside(t, pos, 0.05f, v.W * Px);
 		float k = front ? 0.17f : 1;
 		var face = FxMath.Face(pos, view.Head);
 		float w = v.W * Px * k;
@@ -485,6 +492,9 @@ public sealed class FxPainter {
 			var m = FxPlacer.Middle(c);
 			lights.Add(m + new Vector3(0, 0.2f, 0), FxColor.Vec(rgb), 3 * alpha, 7);
 			if (InHerosEyes(t)) return;
+			var back = (m - view.Head).normalized * 0.55f; // behind the body: through its middle it would veil the far arm and leg
+			if (back.y < 0) back.y = 0; // seen from above that would lead into the floor
+			m += back;
 			batch.Add(FxShape.Glow, FxBlend.Additive, null, m, FxMath.Face(m, view.Head), new Vector3(size, size, size) * 0.8f, FullUv, FxColor.Pack(rgb, alpha * 0.9f));
 			return;
 		}
@@ -504,6 +514,7 @@ public sealed class FxPainter {
 			size = Mathf.Max(size, 1.15f); strength *= 0.6f;
 			m = view.Head; // beside its middle one looks along its skin, which then veils the whole room
 		}
+		else size = Mathf.Max(size, 2 * Placer.Round(c, m) + 0.1f); // round the whole body, which in first person may be larger than its picture
 		batch.Add(FxShape.Bubble, FxBlend.Additive, null, m, FxMath.Yaw(view.Time * 12 % 360), new Vector3(size, size * 1.05f, size), FullUv,
 			FxColor.Pack(0xBBAACC, 0.75f * strength), nearFade: false);
 	}
@@ -527,7 +538,7 @@ public sealed class FxPainter {
 		bool front = t.Anchor == FxAnchor.Front;
 		if (!front && v.Has(VisualFlags.FollowsChar) && InHerosEyes(t)) return;
 		var pos = front ? Placer.Place(v, t) : Placer.PlaceUpright(v, t);
-		if (!front) pos += FxMath.RightAt(pos, view.Head) * Placer.SideOffset(v, t);
+		if (!front) pos = Placer.Outside(t, pos + FxMath.RightAt(pos, view.Head) * Placer.SideOffset(v, t), 0.06f, v.W * Px);
 		batch.Add(FxShape.Cutout, FxBlend.Opaque, g.Tex, pos, FxMath.FaceYaw(pos, view.Head) * FxMath.Yaw(20 * Mathf.Sin(view.Time * 2)) * FxMath.Roll(-v.Angle),
 			size * (front ? 0.2f : 0.9f), Uv(g, v), mul, v.Add, nearFade: !front);
 	}
@@ -544,7 +555,7 @@ public sealed class FxPainter {
 			(v.Layer == VisualLayer.LevelVisual || v.Layer == VisualLayer.LevelWallVisual)) { Tile(v, t, g, fog); return; }
 		var pos = Placer.PlaceUpright(v, t);
 		var face = FxMath.FaceYaw(pos, view.Head);
-		pos += face * new Vector3(Placer.SideOffset(v, t), 0, 0);
+		pos = Placer.Outside(t, pos + face * new Vector3(Placer.SideOffset(v, t), 0, 0), 0.05f, v.W * Px);
 		uint mul = FxColor.ScaleAlpha(v.Mul, fog);
 		var size = new Vector3(v.W * Px, v.H * Px, 1.6f * Px);
 		if (v.Has(VisualFlags.Additive)) batch.Add(FxShape.Picture, FxBlend.Additive, g.Tex, pos, face * FxMath.Roll(-v.Angle), size, Uv(g, v), mul, v.Add);
@@ -598,7 +609,7 @@ public sealed class FxPainter {
 			var c = Placer.Owner(t);
 			var at = c != null ? FxPlacer.Middle(c) : new Vector3(v.SmoothX * Px, 0.5f, -(v.SmoothY + FxPlacer.RaisePx) * Px);
 			var face = FxMath.Face(at, view.Head);
-			batch.Add(FxShape.Picture, FxBlend.Normal, g.Tex, at - face * new Vector3(0, 0, 0.45f), face, new Vector3(size, size, 1) * 0.9f, Uv(g, v), v.Mul, v.Add, nearFade: false);
+			batch.Add(FxShape.Picture, FxBlend.Normal, g.Tex, Placer.Outside(t, at - face * new Vector3(0, 0, 0.45f), 0.02f, size), face, new Vector3(size, size, 1) * 0.9f, Uv(g, v), v.Mul, v.Add, nearFade: false);
 			at.y = 0.03f;
 			batch.Add(FxShape.Picture, FxBlend.Normal, g.Tex, at, FxMath.Flat, new Vector3(size, size, 1) * 1.1f, Uv(g, v), v.Mul, v.Add, nearFade: false);
 			return;

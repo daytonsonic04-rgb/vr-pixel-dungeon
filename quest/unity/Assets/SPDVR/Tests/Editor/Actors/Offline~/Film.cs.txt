@@ -1,0 +1,124 @@
+// VR Pixel Dungeon. Copyright (C) 2026 the VR Pixel Dungeon contributors.
+// Free software under the GNU General Public License, version 3 or later; see LICENSE.txt. No warranty.
+//
+// Films and checks the motions of one creature. See quest/tools/film.sh.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using SPDVR.Actors;
+using SPDVR.Tests.Actors;
+
+static class Film {
+	const float Dt = 1 / 72f;
+	static int errors;
+	static void Bad(string s) { Console.WriteLine("FAIL " + s); errors++; }
+
+	/// which: sheet[:row[:column of the rest frame]]; only: one motion ("idle") or null for all; video: where to write the video, or null.
+	public static int Run(string outDir, string which, string only, string video, string repo, Func<string, Png> tex, Func<Png, ManifestFrame, byte[]> crop) {
+		if (only == "all") only = null;
+		var w = which.Split(':'); string key = w[0]; int row = w.Length > 1 ? int.Parse(w[1]) : 0, col = w.Length > 2 ? int.Parse(w[2]) : 0;
+		var frames = SpriteManifest.Chars(repo, p => (tex(p).W, tex(p).H)).Where(f => SpriteLooks.Key(f.Texture) == key).ToList();
+		if (frames.Count == 0) { Bad("no sheet " + key); return 1; }
+		int fw = frames.GroupBy(f => (f.W, f.H)).OrderByDescending(g => g.Count()).First().Key.W;
+		var any = frames.First(f => f.W == fw); int fh = any.H; var t = tex(any.Texture);
+		ManifestFrame At(int c) => new ManifestFrame { Texture = any.Texture, Name = key, X = c * fw, Y = row * fh, W = fw, H = fh };
+		if (key == "wards") { var l = frames.OrderBy(f => f.X).ToList(); any = l[col]; fw = any.W; fh = any.H; ManifestFrame me = any; At2 = c => l[Math.Min(c, l.Count - 1)]; } else At2 = At;
+		var rest = At2(col);
+		var look = SpriteLooks.Char(key, rest.X, rest.Y, rest.W, rest.H);
+		if (look.Moves == null) { Bad(which + " has no Moves (give l.Moves in the sheet's method)"); return 1; }
+		if (key != "wards" && look.RestX != rest.X) { rest = At2(look.RestX / fw); look = SpriteLooks.Char(key, rest.X, rest.Y, rest.W, rest.H); }
+		string name = which.Replace(':', '-');
+
+		// the same look as the approved still picture
+		var opt = look.Extrude; opt.Rigged = true;
+		var still = new SpriteExtruder(); still.Build(crop(t, rest), rest.W, rest.H, rest.X, rest.Y, t.W, t.H, look.Extrude);
+		var ex = new SpriteExtruder(); ex.Build(crop(t, rest), rest.W, rest.H, rest.X, rest.Y, t.W, t.H, opt);
+		var rig = ex.Rig; var p = new Poser();
+		if (ex.Triangles > 10000) Bad($"{ex.Triangles} triangles with parts, more than 10000");
+		float[] Posed(Action<Poser> pose, float time) { p.Begin(rig, time, 0, row); pose(p); p.Solve(); return p.Out; }
+		var zero = (float[])Posed(_ => { }, 0).Clone();
+		foreach (var (side, yaw) in new[] { ("front", 0f), ("side", -90f), ("back", 180f) }) {
+			var a = new Sheet(300, 300); var b = new Sheet(300, 300); float k0 = 8;
+			a.Draw(still, t, null, 150, 280, k0, yaw, 6, false, look.Glow); b.Draw(ex, t, zero, 150, 280, k0, yaw, 6, false, look.Glow);
+			int diff = 0, drawn = 0; for (int i = 0; i < 90000; i++) { int d = 0; for (int c = 0; c < 3; c++) d = Math.Max(d, Math.Abs(a.Rgb[i * 3 + c] - b.Rgb[i * 3 + c])); if (d > 48) diff++; if (a.Rgb[i * 3] != 92 || a.Rgb[i * 3 + 1] != 100 || a.Rgb[i * 3 + 2] != 112) drawn++; }
+			double part = 100.0 * diff / Math.Max(1, drawn);
+			if (part > 3) { Bad($"at rest its {side} differs from the approved body in {part:F1} % of the pixels (see {name}-rest-{side}.png: approved, with parts)"); var c = new Sheet(600, 300); for (int y = 0; y < 300; y++) { Buffer.BlockCopy(a.Rgb, y * 900, c.Rgb, y * 1800, 900); Buffer.BlockCopy(b.Rgb, y * 900, c.Rgb, y * 1800 + 900, 900); } c.Save($"{outDir}/{name}-rest-{side}.png"); }
+		}
+		Console.WriteLine($"{which}: {rig.Count} parts, {ex.Triangles} triangles: " + string.Join(" ", rig.Bones.Select(b => b.Name + (b.Hidden ? "(hidden)" : "") + (b.Parent > 0 ? "<" + rig.Bones[b.Parent].Name : ""))));
+
+		// distances on the vertices, in px
+		var vs = Enumerable.Range(0, ex.VertexCount).Where(i => i % 7 == 0).Select(i => ex.Vertices[i]).ToArray();
+		(double x, double y, double z) Pos(float[] m, VoxelVertex v) { int o = v.NW * 12; return ((m[o] * v.X + m[o + 1] * v.Y + m[o + 2] * v.Z + m[o + 3]) * 16, (m[o + 4] * v.X + m[o + 5] * v.Y + m[o + 6] * v.Z + m[o + 7]) * 16, -(m[o + 8] * v.X + m[o + 9] * v.Y + m[o + 10] * v.Z + m[o + 11]) * 16); }
+		double Far(float[] a, float[] b) => vs.Max(v => { if (rig.Bones[v.NW].Hidden) return 0; var (x, y, z) = Pos(a, v); var (q, r, s) = Pos(b, v); return Math.Sqrt((x - q) * (x - q) + (y - r) * (y - r) + (z - s) * (z - s)); });
+		double low0 = vs.Min(v => Pos(zero, v).y);
+
+		var clips = look.Moves.All().ToList(); var idle = look.Moves.Idle;
+		if (only != null && !clips.Any(c => c.name == only)) Bad("no motion " + only + "; there are: " + string.Join(" ", clips.Select(c => c.name)));
+		void Full(Motion m, Poser q, float mt, float clock) { // as in the game: an attack on top of the idle
+			if (idle != null) idle.Idle(q, clock % idle.Length);
+			if (m != null && m != idle) { float f = Ease(Math.Min(mt / 0.08f, (m.Length - mt) / 0.2f)); q.Keep(1 + (m.Calm - 1) * f); m.Pose(q, mt); }
+		}
+		foreach (var (clip, m) in clips) {
+			if (only != null && clip != only) continue;
+			bool loop = m == idle; float[] prev = null; double most = 0, jump = 0, low = 9, ahead = -99; float jumpAt = 0, aheadAt = 0;
+			var start = (float[])Posed(q => m.Pose(q, 0), 1).Clone(); var end = (float[])Posed(q => m.Pose(q, m.Length), 1).Clone();
+			if (loop) { if (Far(start, end) > 0.3) Bad($"{clip}: the end is {Far(start, end):F1} px from the beginning, the loop jumps"); }
+			else { if (Far(start, zero) > 0.5) Bad($"{clip}: begins {Far(start, zero):F1} px away from rest"); if (Far(end, zero) > 0.5) Bad($"{clip}: ends {Far(end, zero):F1} px away from rest"); }
+			double reach0 = vs.Max(v => rig.Bones[v.NW].Hidden ? -99 : Pos(zero, v).z);
+			for (float s = 0; s <= m.Length; s += Dt) {
+				var now = Posed(q => m.Pose(q, s), s + 1);
+				foreach (var v in vs) if (!rig.Bones[v.NW].Hidden) { var (x, y, z) = Pos(now, v); low = Math.Min(low, y); if (z > ahead) { ahead = z; aheadAt = s; } if (double.IsNaN(x + y + z)) { Bad(clip + ": not a number"); break; } }
+				most = Math.Max(most, Far(now, zero));
+				if (prev != null) { double d = Far(now, prev); if (d > jump) { jump = d; jumpAt = s; } }
+				prev = (float[])now.Clone();
+			}
+			if (p.Missing != null) { Bad($"{clip}: the body has no part \"{p.Missing}\""); p.Missing = null; }
+			Console.WriteLine($"  {clip}: {m.Length:F2} s{(loop ? "" : $", hit at {m.Hit:F2} s, furthest forward at {aheadAt:F2} s ({ahead - reach0:F1} px beyond rest)")}; moves at most {most:F1} px, fastest {jump:F1} px per 1/72 s at {jumpAt:F2} s; lowest point {low:F1} px");
+			if (most < (loop ? 0.4 : 2)) Bad($"{clip}: hardly moves ({most:F1} px)");
+			if (jump > 6) Bad($"{clip}: jumps {jump:F1} px at {jumpAt:F2} s");
+			if (look.Lift == 0 && low < low0 - 1) Bad($"{clip}: sinks {low0 - low:F1} px into the floor");
+			if (!loop && (m.Hit <= 0 || m.Hit >= m.Length)) Bad($"{clip}: Hit must be within the motion");
+
+			// for the maker: 12 moments, each the original, from 45 degrees, from the side
+			Bounds(new[] { (clip, m) }, out float span, out float top); const int C = 300; float k = Math.Min(C * 0.96f / span, 380 / top); int high = (int)(top * k) + 26, line = 70 + 2 * high;
+			var sheet = new Sheet(6 * C, 2 * line);
+			for (int i = 0; i < 12; i++) {
+				float s = i * m.Length / (loop ? 12 : 11f); int x = i % 6 * C, y = i / 6 * line;
+				var fr = At2(m.Frames.Length == 1 ? col : Shown(m, s, loop)); int big = Math.Max(1, 64 / Math.Max(fr.W, fr.H)); sheet.Flat(tex, fr, x + C / 2 - fr.W * big / 2, y + 3, big);
+				if (!loop && Math.Abs(s - m.Hit) <= m.Length / 22 + 1e-4) for (int yy = y; yy < y + 8; yy++) for (int xx = x; xx < x + C; xx++) { sheet.Rgb[(yy * sheet.W + xx) * 3] = 230; sheet.Rgb[(yy * sheet.W + xx) * 3 + 1] = 60; }
+				var skin = Posed(q => Full(m, q, s, loop ? s : 0), s + 1);
+				sheet.Draw(ex, t, skin, x + C / 2, y + 70 + high - 18, k, 45, 10, false, look.Glow); sheet.Draw(ex, t, skin, x + C / 2, y + 70 + 2 * high - 10, k, -90, 4, false, look.Glow);
+			}
+			sheet.Save($"{outDir}/{name}-{clip}.png");
+		}
+
+		void Bounds(IEnumerable<(string, Motion)> ms, out float span, out float top) {
+			span = top = 8; foreach (var (_, m) in ms) for (int i = 0; i <= 24; i++) { float s = i * m.Length / 24; var o = Posed(q => Full(m, q, s, s), s + 1); foreach (var v in vs) { if (rig.Bones[v.NW].Hidden && p.Joints[v.NW].Show < 0.1f) continue; var (x, y, z) = Pos(o, v); span = Math.Max(span, 2 * (float)Math.Sqrt(x * x + z * z)); top = Math.Max(top, (float)y + span * 0.1f); } }
+			span += 1; top += 1;
+		}
+
+		if (video != null) { // for the user: the original beside the body, which faces the viewer turned 45 degrees to the left; idle first, then each attack
+			const int W = 1080, H = 720, Fps = 30; Bounds(clips.Select(c => c), out float span, out float top); float k = Math.Min(780 / span, 650 / top);
+			// SPDVR_FILM_SIZE=span,top: the same size in several videos that are joined
+			if (Environment.GetEnvironmentVariable("SPDVR_FILM_SIZE") is string size && size != "") { var n = size.Split(','); span = float.Parse(n[0]); top = float.Parse(n[1]); k = Math.Min(780 / span, 650 / top); } else Console.WriteLine($"size {span:F2},{top:F2}");
+			var parts = new List<(Motion m, float start, float end)>(); float at = 0;
+			if (idle != null) { at = idle.Length * Math.Max(1, (float)Math.Ceiling(5 / idle.Length)); if (at > 9) at = Math.Max(5, idle.Length); parts.Add((idle, 0, at)); }
+			foreach (var (c, m) in clips) if (m != idle) for (int i = 0; i < 3; i++) { parts.Add((m, at, at + m.Length)); at += m.Length; parts.Add((idle, at, at + 0.6f)); at += 0.6f; }
+			var ff = Process.Start(new ProcessStartInfo("ffmpeg", $"-y -loglevel error -f rawvideo -pix_fmt rgb24 -s {W}x{H} -r {Fps} -i - -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart \"{video}\"") { RedirectStandardInput = true, UseShellExecute = false });
+			for (int f = 0; f < at * Fps; f++) {
+				float s = f / (float)Fps; var now = parts.LastOrDefault(x => x.start <= s + 1e-4f); var sh = new Sheet(W, H);
+				var m = now.m ?? clips[0].m; var fr = At2(now.m == null || m.Frames.Length == 1 ? col : Shown(m, s - now.start, m == idle)); int big = Math.Max(1, Math.Min(230 / fr.W, 300 / fr.H));
+				sh.Flat(tex, fr, 150 - fr.W * big / 2, 360 - fr.H * big / 2, big);
+				sh.Draw(ex, t, Posed(q => Full(now.m, q, s - now.start, s), s), 670, 360 + (int)(top * k / 2), k, 45, 10, false, look.Glow);
+				ff.StandardInput.BaseStream.Write(sh.Rgb, 0, sh.Rgb.Length);
+			}
+			ff.StandardInput.Close(); ff.WaitForExit(); Console.WriteLine($"video {video} ({at:F1} s)");
+		}
+		Console.WriteLine(errors == 0 ? "OK" : errors + " ERRORS");
+		return errors == 0 ? 0 : 1;
+	}
+	static Func<int, ManifestFrame> At2;
+	static float Ease(float x) { x = Math.Max(0, Math.Min(1, x)); return x * x * (3 - 2 * x); }
+	static int Shown(Motion m, float s, bool loop) { int i = (int)(s * m.Fps + 1e-3f); return loop ? m.Frames[i % m.Frames.Length] : i < m.Frames.Length ? m.Frames[i] : m.Frames[^1]; }
+}

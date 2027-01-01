@@ -13,7 +13,8 @@ namespace SPDVR.Fx {
 public sealed class FxSettings {
 	public float Flashes = 1;          // 0 off .. 1
 	public bool Shake = true;          // the few millimetres; dust falls in any case
-	public bool EdgeWarnings = true;   // arrows for enemies and struck cells out of view, danger glow
+	public bool EdgeWarnings = true;   // arrows for struck cells out of view, danger glow
+	public bool EnemyArrows = true;    // with them, arrows for enemies out of view; off while the direction icons show those
 	public bool Compass = true;        // the needle on the floor, in place of the one on the status pane
 	public bool Dust = true;
 	public bool Lights = true;
@@ -201,7 +202,9 @@ public sealed class FxSystem : GameSystem, IFxStats {
 		if (on) foreach (var s in lights.Chooser.Lights) if (s.Power > 0.01f) ActiveLights++;
 	}
 
-	static readonly Color32 EnemyArrow = new Color32(255, 150, 40, 200), DangerArrow = new Color32(255, 30, 20, 235), FocusArrow = new Color32(150, 220, 255, 220),
+	/// Also that of the direction icons.
+	public static readonly Color32 EnemyArrow = new Color32(255, 150, 40, 200);
+	static readonly Color32 DangerArrow = new Color32(255, 30, 20, 235), FocusArrow = new Color32(150, 220, 255, 220),
 		DownNeedle = new Color32(255, 214, 90, 210), UpNeedle = new Color32(170, 225, 255, 210);
 
 	/// Arrows at the sides of the view for enemies and struck cells one cannot see, and a pointer over what the game turns
@@ -212,7 +215,7 @@ public sealed class FxSystem : GameSystem, IFxStats {
 		if (view.FirstPerson) {
 			if (Settings.EdgeWarnings) {
 				var list = State.Chars;
-				for (int i = 0; i < list.Count; i++) {
+				for (int i = 0; i < list.Count && Settings.EnemyArrows; i++) {
 					var c = list[i];
 					if (c.Kind != CharKind.Enemy || c.Has(CharFlags.Dying) || c.Has(CharFlags.Invisible) || !State.Level.Valid(c.Cell) || !State.Level.Visible(c.Cell)) continue;
 					var at = FxPlacer.Middle(c);
@@ -240,7 +243,10 @@ public sealed class FxSystem : GameSystem, IFxStats {
 			if (side.Alpha < 0.02f) continue;
 			bool danger = side.Kind == GuideKind.Danger;
 			// 26 degrees to the side: inside the lenses of a Quest 3, outside the middle of attention
-			Vector3 out1 = right * (k == 1 ? 1 : -1), at = view.Head + (fwd * 0.89f + out1 * 0.45f - up * 0.12f) * 0.5f;
+			// and, when the player looks down, above the clumps of the direction icons, which stay at their height
+			float pitch = -7.7f;
+			if (!Settings.EnemyArrows) pitch = Mathf.Clamp(-21 - Mathf.Asin(Mathf.Clamp(fwd.y, -1, 1)) * Mathf.Rad2Deg, pitch, 32);
+			Vector3 out1 = right * (k == 1 ? 1 : -1), at = view.Head + (fwd * 0.89f + out1 * 0.45f + up * (0.89f * Mathf.Tan(pitch * Mathf.Deg2Rad))) * 0.5f;
 			float size = (danger ? 0.022f : 0.016f) * (1 + 0.12f * Mathf.Sin(time * (danger ? 11 : 6)));
 			// for what is right behind, the arrow turns down
 			Vector3 dir = (out1 - up * (1.2f * side.Behind)).normalized, across = (up + out1 * (1.2f * side.Behind)).normalized;

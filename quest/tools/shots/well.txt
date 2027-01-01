@@ -1,0 +1,54 @@
+# The well under a broken floor, seen from the edge of the chasm; and the inventory over the hot bar, open and put away.
+# FAILS IF: an error is logged, or the button does not put the inventory away and bring it back.
+# LOOK, wrong is: the well hard to see or floating without a pillar; the inventory not straight over the hot bar.
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+until shown 30
+wait 1
+debug god on
+hand left -0.3 1.0 0.3
+hand right 0.3 1.0 0.3 0 -40
+go on cell 8 8
+until ready
+debug terrain 0 @7,4
+debug terrain 0 @8,4
+debug terrain 0 @9,4
+debug terrain 0 @7,5
+debug terrain 0 @8,5
+debug terrain 0 @9,5
+debug terrain 0 @7,6
+debug terrain 0 @8,6
+debug terrain 0 @9,6
+debug terrain 0 @7,7
+debug terrain 0 @8,7
+debug terrain 0 @9,7
+debug well @8,5
+wait 1
+cam first 0 12 80
+wait 1
+shot z01-well
+cam first 0 35 80
+wait 1
+shot z02-down
+cam first 0 0 96
+wait 1
+expect panel InventoryPane
+shot z03-open
+aim right ui 1250 516
+wait 0.4
+press right trigger
+wait 0.3
+release right trigger
+wait 1
+expect panel no InventoryPane
+shot z04-away
+aim right ui 1250 761
+wait 0.4
+press right trigger
+wait 0.3
+release right trigger
+wait 1
+expect panel InventoryPane

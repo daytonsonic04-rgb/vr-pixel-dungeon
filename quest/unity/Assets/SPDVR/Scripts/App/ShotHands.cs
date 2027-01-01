@@ -149,13 +149,6 @@ sealed class ShotHands {
 				}
 				throw new Exception("no button \"" + text + "\"");
 			}
-			case "wheel": { // number: a field of the open wheel, the quickslots first and then the outer ring
-				int slot = int.Parse(w[3], CultureInfo.InvariantCulture);
-				var c = ctx.Get<InteractionController>();
-				if (!c.Wheel.Open) throw new Exception("the wheel is closed");
-				Vector3 at = c.Wheel.Centre + c.Wheel.Rotation * (Vector3)(slot < 6 ? QuickWheel.Place(slot, 6, 0.09f) : QuickWheel.Place(slot - 6, QuickWheel.Outer.Length, 0.185f));
-				return () => rig.Root.TransformPoint(at);
-			}
 			case "ahead": { // yaw pitch in the play space
 				var d = Quaternion.Euler(F(w[4]), F(w[3]), 0) * Vector3.forward;
 				int i = HandOf(w[1]);
@@ -187,7 +180,7 @@ sealed class ShotHands {
 		switch (w[1]) {
 			case "mark": found = c.View.Mark.ToString(); return found == what;       // what the ray means now
 			case "aims": found = c.View.Aiming ? c.View.AimArc ? "arc" : "beam" : "nothing"; return found == what;
-			case "wheel": found = c.Wheel.Open ? "open" : "closed"; return found == what;
+			case "wheel": found = c.Wheel.Open ? "items" : "closed"; return found == what;
 			case "modal": found = Ui.Modal ? "on" : "off"; return found == what;
 			case "own": { // the title of one of our panels, or "none"
 				var names = new List<string>();

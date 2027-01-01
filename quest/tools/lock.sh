@@ -1,7 +1,7 @@
 #!/bin/bash
 # usage: lock.sh <name> <command...>   Runs the command while holding a machine-wide named lock; waits its turn.
 name="$1"; shift
-echo "[lead] From the user: no speed or load tests on the Mac, speed is judged on the Quest only. Final round: fix what you found, report, finish. NEW 21:35, binding: section Speed in quest/docs/WORKING.md. APKs only through quest/tools/quest-build.sh; at most 3 game hosts per agent, 1 during a Unity build. The Testing rule and the Quest section there still apply." >&2
+echo "[lead] No speed or load tests on the Mac. At most 3 game hosts per agent, 1 during a Unity build. Every test needs its FAILS IF line." >&2
 d="${TMPDIR:-/tmp}/spdvr-lock-$name"
 while ! mkdir "$d" 2>/dev/null; do
   p=$(cat "$d/pid" 2>/dev/null)

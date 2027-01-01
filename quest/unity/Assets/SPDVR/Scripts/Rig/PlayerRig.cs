@@ -14,8 +14,8 @@ namespace SPDVR.Rig {
 
 /// Head and hands. With a headset they follow the OpenXR devices; without one the mouse and keyboard stand in:
 /// right mouse button + move: look, cursor: right-hand ray, left button: trigger, WASD: left stick, Q/E: snap turn,
-/// wheel: right stick Y, Space: A, Esc: B, I: X, Z: Y, Tab: menu, V: left stick click, X: right stick click,
-/// F: left grip, G: right grip.
+/// wheel: right stick Y, Space: A, Esc: B, I: X, Z: Y, Tab: menu, V: left stick click, X: right stick click (item
+/// wheel), F: left grip, G: right grip (examine).
 public sealed class PlayerRig : GameSystem, IRig {
 	public override int Order => 0;
 
@@ -114,6 +114,19 @@ public sealed class PlayerRig : GameSystem, IRig {
 			xrHands[0].Read(Left, Root, dt);
 			xrHands[1].Read(Right, Root, dt);
 		} else Desktop(dt);
+		RestPressed(Hand.Left, Left); RestPressed(Hand.Right, Right);
+	}
+
+	/// Where each stick really is. HandState.Stick is for scrolling and the like: it rests while the stick is pressed in, and
+	/// then until it was back in the middle, as tilting it means something else then.
+	readonly Vector2[] tilts = new Vector2[2];
+	readonly bool[] pressedIn = new bool[2];
+	public Vector2 Tilt(Hand hand) => tilts[(int)hand];
+	void RestPressed(Hand hand, HandState h) {
+		int i = (int)hand;
+		tilts[i] = h.Stick;
+		if (h.StickClick.Held) pressedIn[i] = true; else if (h.Stick.magnitude < 0.25f) pressedIn[i] = false;
+		if (pressedIn[i]) h.Stick = Vector2.zero;
 	}
 
 	public void Haptic(Hand hand, float strength, float seconds) {

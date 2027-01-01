@@ -39,6 +39,12 @@ public class QuestDesktopHost {
 		bridge.surfaceHeight = Integer.getInteger( "spdvr.height", bridge.surfaceHeight );
 		bridge.density = Float.parseFloat( System.getProperty( "spdvr.density", "1" ) );
 
+		File pictures = new File( data, "Pictures" );
+		bridge.pictures = ( name, png ) -> {
+			java.nio.file.Files.createDirectories( pictures.toPath() );
+			java.nio.file.Files.write( new File( pictures, name ).toPath(), png );
+		};
+
 		BridgeGame game = new BridgeGame( new HostSetup.Platform(), bridge );
 		//scripts wait for this line
 		System.out.println( "SPDVR host on port " + game.port() );

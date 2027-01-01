@@ -1,0 +1,166 @@
+# The right grip examines: squeeze, point, trigger; a second squeeze cancels. What lies at the feet is picked up by pointing there.
+# FAILS IF: the squeeze does not ask what to examine, the trigger then shows no window or attacks, the second squeeze or B does not
+# end it, a blow with a closing hand examines and does not strike, holding the grip on the tabletop examines, or a quick squeeze
+# there does not; a squeeze near the floor picks something up, or pointing at one's feet does not.
+# LOOK, wrong is: the window of another creature than the one pointed at; the mark not on it.
+until ui 60
+hands on
+debug newgame WARRIOR 12345
+until ingame 60
+until settled 60
+wait 1
+debug god on
+debug spawn Brute @+0,+1
+wait 1
+cam first 180 15
+hand left -0.15 1.3 0.35
+aim left ahead 175 5
+hand right 0.22 1.15 0.35
+aim right char Brute
+wait 1
+click right grip
+until targeting 3
+expect window none
+wait 0.3
+shot e01-asks
+click right trigger
+until window 5
+expect window WndInfoMob
+expect char Brute 40
+wait 0.4
+shot e02-window
+click right secondary
+until nowindow 5
+expect targeting off
+# squeezed again
+click right grip
+until targeting 3
+wait 0.7
+click right grip
+wait 0.7
+expect targeting off
+expect window none
+click right grip
+until targeting 3
+wait 0.7
+click right secondary
+wait 0.7
+expect targeting off
+# a hand that closes on its weapon and strikes. The hero may miss, but not eight times
+press right grip
+wait 0.05
+swing right char Brute
+release right grip
+wait 1.2
+until ready
+expect targeting off
+expect window none
+press right grip
+wait 0.05
+swing right char Brute
+release right grip
+wait 1.2
+until ready
+expect targeting off
+expect window none
+press right grip
+wait 0.05
+swing right char Brute
+release right grip
+wait 1.2
+until ready
+expect targeting off
+expect window none
+press right grip
+wait 0.05
+swing right char Brute
+release right grip
+wait 1.2
+until ready
+expect targeting off
+expect window none
+press right grip
+wait 0.05
+swing right char Brute
+release right grip
+wait 1.2
+until ready
+expect targeting off
+expect window none
+press right grip
+wait 0.05
+swing right char Brute
+release right grip
+wait 1.2
+until ready
+expect targeting off
+expect window none
+press right grip
+wait 0.05
+swing right char Brute
+release right grip
+wait 1.2
+until ready
+expect targeting off
+expect window none
+press right grip
+wait 0.05
+swing right char Brute
+release right grip
+wait 1.2
+until ready
+expect targeting off
+expect window none
+expect char Brute 39
+# a stone at the feet: the grip leaves it there, the trigger takes it
+debug kill
+wait 1
+slot 0
+until targeting
+wait 0.4
+hand right 0.22 1.15 0.35
+aim right self
+wait 0.5
+click right trigger
+wait 1
+until ready
+expect heaps +0 +0 1
+hand right 0.1 0.15 0.2 180 40
+wait 0.5
+click right grip
+wait 1
+until ready
+expect heaps +0 +0 1
+click right secondary
+wait 0.7
+expect targeting off
+hand right 0.22 1.15 0.35
+aim right self
+wait 0.5
+click right trigger
+wait 1
+until ready
+expect heaps +0 +0 0
+# tabletop
+debug spawn Rat @-1,+2
+wait 1
+cam first 0 10
+aim left ahead -5 5
+click left stick
+wait 2
+expect mode Diorama
+aim right char Rat
+wait 0.5
+press right grip
+wait 0.8
+release right grip
+wait 0.7
+expect targeting off
+click right grip
+until targeting 3
+shot e03-tabletop
+expect mark Examine
+click right trigger
+until window 5
+expect window WndInfoMob
+shot e04-tabletop-window

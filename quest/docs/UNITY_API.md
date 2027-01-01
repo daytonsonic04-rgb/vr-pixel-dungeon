@@ -140,13 +140,15 @@ One command per line, `#` starts a comment line. Examples: `quest/tools/shots/fi
     expect moved <columns> <rows>      since the last `mark`           expect char <Class> [most hp]     expect window <Class>|none
     expect scene <Name>                expect region <Region>          expect lit <least % of the last shot that is not black>
     size <w> <h>       shot <name>       ui <name>       state <name>       say <text>
+    (a name may hold folders, and .jpg makes it a JPEG)   bare on|off: the view without panels, icons and hands
+    film start <name> <pictures a second> | stop
 
 Controllers held by the script; the rig then works as with a headset, and `cam rig` or `cam first` looks from the player's place:
 
     hands on                                                        before the first of the following
     hand left|right <x> <y> <z> [<yaw> <pitch>]                      metres in the play space
     aim left|right cell <column> <row> [height] | self | char <Class> | heap [title] | ui <x> <y> (a pixel of the UI surface)
-                   | button <text on one of our own panels> | wheel <0-5 quickslot, 6-17 outer ring> | ahead <yaw> <pitch>
+                   | button <text on one of our own panels> | ahead <yaw> <pitch>
     press|release|click left|right trigger|grip|primary|secondary|stick|menu     stick left|right <x> <y>
     swing left|right char <Class> | cell <column> <row>              a blow with that hand
 
@@ -168,7 +170,10 @@ Tours and measurements:
     expect draws|tris|garbage <limit>    targeting on|off    log <text>    panel [no] <RegionKind>    heaps <dx> <dy> <n>
            weapon <text>    mode FirstPerson|Diorama    depth <n>    gold <n>|changed (since `mark`)    energy <n>    gone <Class>
            tile <c> <r> <Terrain number>    still <c> <r> (stands ready anywhere else)
-           hints aim|choosing|amulet|attackable <value>    mark <Mark>    aims arc|beam|nothing    wheel open|closed
+           hints aim|choosing|amulet|attackable <value>    mark <Mark>    aims arc|beam|nothing    wheel items|closed
            modal on|off    own <panel>|none
+           icon <part of its name> off|plain|unaware|sees|here [ahead|left|right|behind]     (also with until; aim left|right icon <name>)
+           body <sheet>:<row>, anim, at: what a creature shows, does and where (see the heads of tools/shots/creatures-*.txt)     (also with until)
+           clump left|right <n>[+]      so many things, or at least so many, are out of view at that side
 
 `shot` renders the 3D view, `ui` saves the UI surface, `state` dumps the GameState as JSON. Positive pitch looks down.

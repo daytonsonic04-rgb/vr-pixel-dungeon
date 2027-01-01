@@ -47,6 +47,8 @@ class World {
 	}
 
 	static class Heap { int cell, type, visual, count; String title; }
+	/** an enemy in view, or what passes for a chest; of a way, kind is where it leads */
+	static class Sight { int id, cell, bits, tex, fx, fy, fw, fh, kind; String name; }
 	static class Trap { int cell, color, shape; boolean active; String name; }
 	static class Plant { int cell, image; String cls; }
 	static class Region {
@@ -54,7 +56,7 @@ class World {
 		String cls;
 		@Override public String toString() { return cls + "(" + kind + ")@" + x + "," + y + " " + w + "x" + h; }
 	}
-	static class Slot { boolean has, usable; int tex, qty; String name; }
+	static class Slot { boolean has, usable; int tex, qty; String name, status, level; int statusColor, levelColor, icon; }
 	static class Event { String name; int a, b; String s; }
 
 	final int[] counts = new int[256];
@@ -72,6 +74,7 @@ class World {
 	int levelSerial, depth, branch, region, w, h, feeling, viewDistance, entrance, exit;
 	String levelClass, tilesTex, waterTex;
 	byte[] terrain, vis, variance;
+	/** raised: (wall + 1) | (raised terrain + 1) << 9, feature: (feature + 1) | occlusion << 9, both -1 where nothing is known */
 	short[] base, raised, feature;
 	int[] fog;
 	boolean cellsReceived;
@@ -80,6 +83,7 @@ class World {
 	Map<Integer, Char> chars = new HashMap<>();
 	private final Map<Integer, String> classes = new HashMap<>();
 	List<Heap> heaps = new ArrayList<>();
+	List<Sight> sights = new ArrayList<>(), ways = new ArrayList<>();
 	List<Trap> traps = new ArrayList<>();
 	List<Plant> plants = new ArrayList<>();
 
@@ -288,6 +292,8 @@ class World {
 				hints++;
 				break;
 			}
+			case 25: sights = sights( false ); break;
+			case 26: ways = sights( true ); break;
 			default:
 				throw new Failure( "unknown message " + type );
 		}
@@ -352,6 +358,8 @@ class World {
 		heaps = new ArrayList<>();
 		traps = new ArrayList<>();
 		plants = new ArrayList<>();
+		sights = new ArrayList<>();
+		ways = new ArrayList<>();
 	}
 
 	private void cells() {
@@ -502,6 +510,33 @@ class World {
 		}
 	}
 
+	private List<Sight> sights( boolean way ) {
+		List<Sight> all = new ArrayList<>();
+		HashSet<Integer> ids = new HashSet<>();
+		for (int n = way ? u8() : u16(); n > 0; n--) {
+			Sight x = new Sight();
+			if (!way) x.id = i32();
+			x.cell = i32();
+			if (way) x.kind = u8(); else x.bits = u8();
+			x.tex = i32();
+			x.fx = i16();
+			x.fy = i16();
+			x.fw = i16();
+			x.fh = i16();
+			x.name = str();
+			String who = (way ? "the way " : "the sight of ") + x.name;
+			unless( x.cell >= 0 && x.cell < w * h && known( x.cell ), who + " at the unknown cell " + x.cell );
+			unless( x.tex != -1 && !x.name.isEmpty(), who + " has no picture or name" );
+			frame( x.tex, x.fx, x.fy, x.fw, x.fh, who );
+			unless( ids.add( way ? x.cell : x.id ), who + " twice" );
+			//a chest that is none sees nobody, or that would give it away
+			unless( x.kind <= 2 && (x.bits == 4 || x.bits < 16 && (x.bits & 4) == 0 || x.bits == 16 || x.bits == 24), who + " is a " + x.kind + " with " + x.bits );
+			if (way) unless( textures.get( x.tex ).path.equals( tilesTex ), who + " is shown by " + textures.get( x.tex ).path );
+			all.add( x );
+		}
+		return all;
+	}
+
 	private void traps() {
 		traps = new ArrayList<>();
 		for (int n = u16(); n > 0; n--) {
@@ -536,6 +571,13 @@ class World {
 		if (quick) {
 			s.qty = i32();
 			s.usable = bool();
+			s.status = str();
+			s.statusColor = i32();
+			s.level = str();
+			s.levelColor = i32();
+			s.icon = i32();
+			int ix = i16(), iy = i16(), iw = i16(), ih = i16();
+			if (s.icon != -1) frame( s.icon, ix, iy, iw, ih, "the small picture of an item" );
 		}
 		s.name = str();
 		unless( s.has == !s.name.isEmpty(), "an item named '" + s.name + "'" );

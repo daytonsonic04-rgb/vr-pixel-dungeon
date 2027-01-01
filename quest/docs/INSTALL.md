@@ -76,14 +76,18 @@ SideQuest is a free program that copies games onto your headset.
 
 **Controls to get you started (right-handed):**
 
-* **Right trigger:** walk where you point, attack, open, pick up
+* **Right trigger:** walk where you point, attack, open, pick up. Point at your own feet to pick up what lies there.
 * **Swing your weapon:** attack whatever is in front of you
 * **Left stick:** take steps
-* **Right stick:** turn
-* **Click the left stick:** switch to the tabletop map and back. On the map, right stick up and down zooms.
-* **X:** inventory
-* **A:** wait a turn. Hold it to search around you.
-* **Hold the left grip:** wheel with your quickslots and other actions
+* **Right stick:** turn, in menus too
+* **Press the right stick in once:** your 6 quickslots open as a wheel. Tilt the stick towards one and let the stick go to use it. Press again to close the wheel. Then point and pull the trigger if it is something you throw or aim. To change what is in a slot, point at it on the bar and hold the trigger.
+* **Squeeze the right grip:** examine. Point at something and pull the trigger. Squeeze again to cancel.
+* **Mini map:** the original game seen from above, in the upper left of your view. The arrow is you. The settings can switch it off.
+* **Click the left stick:** switch to the tabletop map and back. On the map, right stick up and down zooms, and holding the right grip moves it.
+* **X:** show or hide the inventory, right above your quickslots. The bag button beside them does the same.
+* **Squeeze the left grip:** long wait, to rest and heal.
+* **A:** wait one turn.
+* **Y:** inspect. Point at something and pull the trigger. Hold Y to search around you.
 * **Menu button:** settings, save and leave
 
 ## Something went wrong
@@ -132,7 +136,7 @@ Try these in order:
 * **Only download it from this GitHub page.** If someone sends you a copy from anywhere else, don't install it.
 * **Updating:** download the new file and drag it into SideQuest the same way. Don't uninstall first, because that deletes your saved games.
 * **If you have version 1.0 or 1.1:** newer versions count as a separate app and start without your old save.
-* **Before you quit:** use the Menu button to save and leave.
+* **Saving:** the game saves after every turn, so you can stop at any time.
 * **Developer Mode:** Meta says it's meant for making and testing apps. You can turn it off again in the phone app.
 
 **Still stuck?** Ask on https://github.com/daytonsonic04-rgb/vr-pixel-dungeon/issues with your headset, Windows or Mac, which part and step you are on, and the exact error message.

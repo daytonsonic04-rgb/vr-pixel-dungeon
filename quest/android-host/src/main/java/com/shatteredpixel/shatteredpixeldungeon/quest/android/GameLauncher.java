@@ -36,6 +36,9 @@ class GameLauncher {
 	private final float density;
 	private final boolean debug;
 
+	/** set before create(); null if pictures cannot be kept */
+	BridgeConfig.Pictures pictures;
+
 	private QuestPlatformSupport support;
 	private volatile int boundPort;
 
@@ -73,6 +76,7 @@ class GameLauncher {
 		support = new QuestPlatformSupport( device, backups );
 
 		BridgeConfig config = new BridgeConfig( port, token, debug );
+		config.pictures = pictures;
 		config.surfaceWidth = app.getGraphics().getWidth();
 		config.surfaceHeight = app.getGraphics().getHeight();
 		//It has to be the one in the client's UiSize. With any other the first scene is made anew when that arrives, and a

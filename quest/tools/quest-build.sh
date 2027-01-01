@@ -7,7 +7,7 @@
 tools="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$tools/../.." && pwd)"
 copy="${SPDVR_QUEST_COPY:?set SPDVR_QUEST_COPY to a folder outside the repository}"
 # What goes into the APK: everything but these. The same list is in handoff.sh.
-in_apk=(. ':(exclude)quest/docs' ':(exclude)quest/tools' ':(exclude)quest/playtest' ':(exclude)quest/desktop-host' ':(exclude)quest/unity/Assets/SPDVR/Tests')
+in_apk=(. ':(exclude)README.md' ':(exclude)MODIFICATIONS.md' ':(exclude)quest/docs' ':(exclude)quest/tools' ':(exclude)quest/playtest' ':(exclude)quest/desktop-host' ':(exclude)quest/unity/Assets/SPDVR/Tests')
 # the commit, if all that goes into the APK is as committed there, else "uncommitted"
 source_state() {
   local head dirty
