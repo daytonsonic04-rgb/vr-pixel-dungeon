@@ -31,5 +31,5 @@ grep -rlI "$user" "$tmp" | while IFS= read -r f; do LC_ALL=C sed -i '' "s#/Users
 ! grep -rqI "$user" "$tmp" || { echo "the user name is still in the source" >&2; exit 1; }
 rm -f "$out/VR Pixel Dungeon source code.zip"   # zip would keep what is no longer in the source
 (cd "$tmp" && zip -qr "$out/VR Pixel Dungeon source code.zip" vr-pixel-dungeon-source) || exit 1
-cp "$tmp/checked.apk" "$out/VR Pixel Dungeon.apk" && cp "$root/LICENSE.txt" "$out/License (GPLv3).txt" && cp "$root/quest/docs/INSTALL.txt" "$out/How to install.txt" && cp "$root/THIRD-PARTY-NOTICES.md" "$out/Third-party notices.txt" || exit 1
+cp "$tmp/checked.apk" "$out/VR Pixel Dungeon.apk" && cp "$root/LICENSE.txt" "$out/License (GPLv3).txt" && sed -E 's/\*\*//g; s/^#+ //' "$root/quest/docs/INSTALL.md" > "$out/How to install.txt" && cp "$root/THIRD-PARTY-NOTICES.md" "$out/Third-party notices.txt" || exit 1
 ls -la "$out"

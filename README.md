@@ -12,7 +12,7 @@ An unofficial VR version of [Shattered Pixel Dungeon](https://github.com/00-Evan
 - Art, music, sounds and translations by the people named in the game under *About*. All of those credits are kept.
 
 ## Play it
-Download the app from [Releases](https://github.com/daytonsonic04-rgb/vr-pixel-dungeon/releases/latest). How to install it: [quest/docs/INSTALL.txt](quest/docs/INSTALL.txt).
+Download the app from [Releases](https://github.com/daytonsonic04-rgb/vr-pixel-dungeon/releases/latest). Never done this before? Follow the [step-by-step install guide](quest/docs/INSTALL.md).
 
 ## Build it or change it
 See [BUILDING.md](BUILDING.md). What differs from the original is in [MODIFICATIONS.md](MODIFICATIONS.md).
